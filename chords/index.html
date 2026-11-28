@@ -80,7 +80,7 @@ footer{font-size:12px;color:var(--muted);text-align:center;padding:10px 0 26px}
 </head>
 <body>
 <header><h1>Guitar <b>Chords</b></h1><p>Hear every chord, then play along with the progressions of every key</p></header>
-<nav class="tabs"><button id="tabD" class="on">Chords</button><button id="tabP">Play</button><button id="tabL">Lessons</button><button id="tabT">Tune</button></nav>
+<nav class="tabs"><button id="tabD" class="on">Chords</button><button id="tabP">Play</button><button id="tabL">Lessons</button><button id="tabT" style="display:none">Tune</button></nav>
 <section id="dict"><div class="roots" id="roots"></div>
 <div class="types" id="types"></div>
 <div class="card" id="card"></div></section>
@@ -387,7 +387,7 @@ function showTab(t){
   const map={D:'dict',P:'play',L:'less',T:'tune'};
   Object.entries(map).forEach(([k,id])=>{ document.getElementById(id).hidden = k!==t; document.getElementById('tab'+k).classList.toggle('on', k===t); });
   if (t!=='P') stopPlay();
-  if (t==='L') renderLessons(); if (t==='T') renderTune(); if (t==='P') renderPlay(); if (t==='D') render();
+  if (t==='L') renderLessons(); if (t==='T') document.getElementById('tune').innerHTML='<div class="lock"><h3>Tuner coming soon</h3><p>The tuner is on its way.</p></div>'; if (t==='P') renderPlay(); if (t==='D') render();
   window.scrollTo(0,0);
 }
 document.addEventListener('click', e=>{
