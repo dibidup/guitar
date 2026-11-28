@@ -67,7 +67,7 @@ svg .litr{stroke:#ffd98a !important;filter:drop-shadow(0 0 4px rgba(255,200,90,.
 .row label{font-size:14px;color:var(--muted)}.row input[type=range]{flex:1;accent-color:#c9a25a}
 .beat{display:flex;gap:6px;justify-content:center;margin:6px 0}.beat i{width:12px;height:12px;border-radius:50%;background:var(--line)}.beat i.on{background:var(--accent)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--accent);color:var(--accent-fg);padding:12px 18px;border-radius:14px;font:700 16px var(--body);z-index:9000;max-width:90%;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.5)}
-.roots button.lk,.sel option.lk{opacity:.45}
+.roots button.lk,.types button.lk,.sel option.lk{opacity:.45}
 .lock{margin:12px;padding:16px;border-radius:16px;background:var(--panel);border:1px solid var(--accent);text-align:center}
 .lock h3{margin:0 0 6px;font:700 24px var(--display);color:var(--accent)}.lock p{margin:6px 0 12px;color:var(--fg);font-size:15px;line-height:1.4}
 .lock button{height:48px;border-radius:24px;border:none;background:var(--accent);color:var(--accent-fg);font:700 18px var(--display);padding:0 22px;cursor:pointer}
@@ -195,7 +195,8 @@ const SHAPE = {open:'OPEN', r6:'ROOT ON 6TH', r5:'ROOT ON 5TH', r4:'ROOT ON 4TH'
 function render(){
   document.getElementById('roots').innerHTML = D.roots.map(r=>`<button class="${r===root?'on':''} ${isLocked(r)?'lk':''}" data-r="${r}">${r}</button>`).join('');
   if (isLocked(root)) { document.getElementById('types').innerHTML=''; document.getElementById('card').innerHTML = lockCard('The chords in '+root); return; }
-  document.getElementById('types').innerHTML = D.order.map(t=>`<button class="${t===typ?'on':''}" data-t="${t}">${root}${D.types[t].sym}</button>`).join('');
+  document.getElementById('types').innerHTML = D.order.map(t=>`<button class="${t===typ?'on':''} ${typLocked(t)?'lk':''}" data-t="${t}">${root}${D.types[t].sym}</button>`).join('');
+  if (typLocked(typ)) { document.getElementById('card').innerHTML = lockCard('This chord'); return; }
   const T = D.types[typ], vs = D.v[root+'|'+typ]; if (sel >= vs.length) sel = 0;
   const nm = D.notes[root+'|'+typ];
   document.getElementById('card').innerHTML =
@@ -225,9 +226,9 @@ function keyData(){ return KD.keys[kind+'|'+tonic]; }
 function chordsOf(p){ const k=keyData(); return p.idx.map(i=>k[p.set][i]); }
 function renderPlay(){
   const L=KD.lists[kind]; if(!L.includes(tonic)) tonic=L[0];
-  const kk=keyData();
+  const kk=UNLOCKED?keyData():null;
   if (!kk) { document.getElementById('play').innerHTML = `<div class="sel"><select id="kind">${KINDS.map(([v,t])=>`<option value="${v}" ${v===kind?'selected':''}>${t}</option>`).join('')}</select>
-    <select id="tonic">${L.map(t=>`<option ${t===tonic?'selected':''}>${t}</option>`).join('')}</select></div>` + lockCard('Play along in this key'); return; }
+    <select id="tonic">${L.map(t=>`<option ${t===tonic?'selected':''}>${t}</option>`).join('')}</select></div>` + lockCard('Play along'); return; }
   if (prog>=kk.progs.length) prog=0;
   const p=kk.progs[prog], chs=chordsOf(p);
   const set = p.set==='sev' ? kk.sev : kk.tri;
@@ -325,6 +326,8 @@ async function keyFrom(sid, tok){
   const t = b64u(tok); return t.map((b,i)=>b^h[i]);
 }
 const isLocked = r => !UNLOCKED && r !== 'C';
+const FREE_T = ['maj','m','7'];
+const typLocked = t => !UNLOCKED && !FREE_T.includes(t);
 function route(sid){
   if (!sid) return;
   sid = sid.replace(/([A-G])s$/, '$1#');
@@ -357,12 +360,12 @@ document.getElementById('cam').onchange = async e => { const f=e.target.files[0]
 // ======================= LECCIONES
 let LES = '1';
 function renderLessons(){
-  const L = LESSONS[LES];
+  const L = LESSONS[LES], LK = !UNLOCKED && LES !== '1';
   document.getElementById('less').innerHTML = `
-   <div class="sel"><select id="lesSel">${Object.entries(LESSONS).map(([n,x])=>`<option value="${n}" ${n===LES?'selected':''}>Lesson ${n} · ${x.title}</option>`).join('')}</select></div>
-   <div class="card"><div class="title"><h2>Lesson ${LES}</h2><span>${L.title}</span></div>
+   <div class="sel"><select id="lesSel">${Object.entries(LESSONS).map(([n,x])=>`<option value="${n}" ${n===LES?'selected':''}>${!UNLOCKED&&n!=='1'?'🔒 ':''}Lesson ${n} · ${x.title}</option>`).join('')}</select></div>
+   ${LK ? lockCard('Lesson '+LES) : `<div class="card"><div class="title"><h2>Lesson ${LES}</h2><span>${L.title}</span></div>
    <div class="shapes" style="flex-wrap:wrap">${L.chords.map((c,i)=>`<div class="shape" data-li="${i}"><div style="font:700 22px var(--display);margin-bottom:2px">${c.n}</div>${diagram(c.v,128,c.r)}${c.v.a?`<small class="alt">${c.v.a.replace('or ','or fingers ')}</small>`:''}</div>`).join('')}</div>
-   <div class="hint">Tap a chord to hear it: the whole chord, then every note from low to high.</div></div>`;
+   <div class="hint">Tap a chord to hear it: the whole chord, then every note from low to high.</div></div>`}`;
 }
 function playVoicing(v, svg, mode){
   clearLit(); const strs=v.f.map((f,s)=>f===null?null:s).filter(s=>s!==null), now=ac().currentTime+0.05; let t=0;
