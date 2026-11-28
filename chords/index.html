@@ -326,7 +326,7 @@ async function keyFrom(sid, tok){
   const t = b64u(tok); return t.map((b,i)=>b^h[i]);
 }
 const isLocked = r => !UNLOCKED && r !== 'C';
-const FREE_T = ['maj','m','7'];
+const FREE_T = ['maj'];
 const typLocked = t => !UNLOCKED && !FREE_T.includes(t);
 function route(sid){
   if (!sid) return;
@@ -360,9 +360,9 @@ document.getElementById('cam').onchange = async e => { const f=e.target.files[0]
 // ======================= LECCIONES
 let LES = '1';
 function renderLessons(){
-  const L = LESSONS[LES], LK = !UNLOCKED && LES !== '1';
+  const L = LESSONS[LES], LK = !UNLOCKED;
   document.getElementById('less').innerHTML = `
-   <div class="sel"><select id="lesSel">${Object.entries(LESSONS).map(([n,x])=>`<option value="${n}" ${n===LES?'selected':''}>${!UNLOCKED&&n!=='1'?'🔒 ':''}Lesson ${n} · ${x.title}</option>`).join('')}</select></div>
+   <div class="sel"><select id="lesSel">${Object.entries(LESSONS).map(([n,x])=>`<option value="${n}" ${n===LES?'selected':''}>${!UNLOCKED?'🔒 ':''}Lesson ${n} · ${x.title}</option>`).join('')}</select></div>
    ${LK ? lockCard('Lesson '+LES) : `<div class="card"><div class="title"><h2>Lesson ${LES}</h2><span>${L.title}</span></div>
    <div class="shapes" style="flex-wrap:wrap">${L.chords.map((c,i)=>`<div class="shape" data-li="${i}"><div style="font:700 22px var(--display);margin-bottom:2px">${c.n}</div>${diagram(c.v,128,c.r)}${c.v.a?`<small class="alt">${c.v.a.replace('or ','or fingers ')}</small>`:''}</div>`).join('')}</div>
    <div class="hint">Tap a chord to hear it: the whole chord, then every note from low to high.</div></div>`}`;
