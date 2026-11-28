@@ -69,6 +69,7 @@ const MORE_BOOKS = [
   {id: 'piano', t: 'Piano Grooves for Every Style', d: '508 patterns for both hands in 16 styles.', img: '71A6UwegwTL', asin: 'B0HPZWMLG2'},
   {id: 'guitar', t: 'Guitar Grooves for Every Style', d: '527 guitar parts in notation and TAB, 16 styles.', img: '714mbPBKc5L', asin: 'B0HQ13N24B'},
   {id: 'improv', t: 'Guitar Improvisation for Every Style', d: '494 licks and solos in notation and TAB, 14 styles.', img: '619cg3kfMnL', asin: 'B0HST43XDJ'},
+  {id: 'chords', t: 'Guitar Chords for Every Key', d: '1,096 chord diagrams, 14 lessons and the chords of every key.', img: '61A-Kdus6PL', asin: 'B0HT6NJH1L'},
   {id: 'bass', t: 'Bass Grooves for Every Style', d: '512 bass lines in notation and TAB, with slap.', img: '71Oj17lKJXL', asin: 'B0HQWDLC6S'},
   {id: 'uke', t: 'Ukulele Step by Step', d: '253 patterns, from first chords to advanced, in notation and TAB.', img: '71BIm4dZZ7L', asin: 'B0HQYWPPSP'},
   {id: 'read', t: 'Learn to Read Music in a Month', d: 'Read sheet music from scratch in 30 days.', img: '71qFEW194pL', asin: 'B0HP8NTHB8', asinIntl: 'B0HMX7DY9M'},
