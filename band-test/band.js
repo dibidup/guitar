@@ -20,7 +20,7 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false
 // código: «https://dibidup.com/band/#12.clave» o «12.clave»
 const INSTN = Object.fromEntries(PARTS);
 function parseMe(s) { const m = /#me=(gt|kb|bs|dr)\b/.exec(String(s || '')); return m ? m[1] : null; }
-function setMe(k, lock) { ME = k; LOCK = lock; SV('me', ME); SV('lock', LOCK); }
+function setMe(k, lock) { ME = k; LOCK = lock; SV('me', ME); SV('lock', LOCK); const d = $('pick'); if (d) d.hidden = true; }
 function picker(then) {
   const d = $('pick'); d.hidden = false;
   d.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => { setMe(b.dataset.i, true); d.hidden = true; then && then(); });
