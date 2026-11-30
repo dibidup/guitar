@@ -50,7 +50,7 @@ async function reviewList() {
   if ($('chg')) $('chg').onclick = () => picker(reviewList);
   document.querySelectorAll('.list .pat').forEach(b => b.onclick = () => openCode(b.dataset.n, REVIEW[b.dataset.n]));
 }
-function home() {
+function home() { dropRail();
   if (REV) { stop(); G = null; return reviewList(); }
   stop(); G = null; history.replaceState(null, '', location.pathname);
   const items = Object.entries(LIB).sort((a, b) => b[1].ts - a[1].ts), favs = items.filter(([, o]) => o.fav);
@@ -88,14 +88,14 @@ function show(g) {
   $('fav').onclick = () => { LIB[g.n].fav = !LIB[g.n].fav; SV('lib', LIB); $('fav').setAttribute('aria-pressed', LIB[g.n].fav); toast(LIB[g.n].fav ? 'Added to favorites' : 'Removed from favorites'); };
   $('play').onclick = () => playing ? stop() : play();
   $('prst').onclick = () => { const was = playing; stop(); if (was) play(); };
-  const setT = t => { TEMPO = Math.max(30, Math.min(240, Math.round(t))); $('tempo').value = TEMPO; $('bpm').textContent = TEMPO; };
+  const setT = t => { TEMPO = Math.max(30, Math.min(240, Math.round(t))); $('tempo').value = TEMPO; $('bpm').textContent = TEMPO; syncRail(); };
   $('tempo').oninput = e => setT(+e.target.value);
   document.querySelectorAll('.steps button').forEach(b => b.onclick = () => setT(b.dataset.f ? g.bpm * +b.dataset.f : TEMPO + +b.dataset.d));
   $('countin').onchange = e => { COUNTIN = e.target.checked; SV('countin', COUNTIN); };
   $('metro').onchange = e => { METRO = e.target.checked; SV('metro', METRO); };
-  syncUI(); drawScore(); window.scrollTo(0, 0);
+  syncUI(); drawScore(); initRail(); window.scrollTo(0, 0);
 }
-function syncUI() {
+function syncUI() { syncRail();
   document.querySelectorAll('.views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === ME));
   document.querySelectorAll('.mix button').forEach(b => { b.setAttribute('aria-pressed', !mute[b.dataset.m]); b.classList.toggle('me', b.dataset.m === ME); });
 }
@@ -105,30 +105,71 @@ function drawScore() {
   const box = $('score'); if (!box || !G) return;
   const wide = innerWidth >= 760, nb = G.ch.split('|').length, per = wide ? Math.min(4, nb) : Math.min(2, nb);
   SW = wide ? 700 : 380;
-  if (ME === 'dr') return drawDrums(box, per);
-  const P = pat(ME); P.per = per;
-  SYS = (ME === 'bs' ? PIANO.systemsBass : ME === 'gt' ? PIANO.systemsGtr : PIANO.systems)(P, Object.assign({W: SW, sp: wide ? 5.4 : 5.2, tr: 0, per, forcePer: per}, ME !== 'bs' ? {big: true} : {}));
-  let y = 0, h = '';
-  SYS.forEach((L, k) => { h += `<g transform="translate(0 ${y.toFixed(1)})">${PIANO.toSVG(L)}<rect id="ph${k}" x="0" y="2" width="6" height="${(L.H - 4).toFixed(1)}" rx="3" class="ph" visibility="hidden"/></g>`; L.y = y; y += L.H + 6; });
-  box.innerHTML = `<svg viewBox="-4 0 ${SW + 8} ${Math.max(1, y - 6).toFixed(1)}" width="100%" role="img" aria-label="Score">${h}</svg>`;
+  if (ME === 'dr') buildDrums(per);
+  else {
+    const P = pat(ME); P.per = per;
+    SYS = (ME === 'bs' ? PIANO.systemsBass : ME === 'gt' ? PIANO.systemsGtr : PIANO.systems)(P, Object.assign({W: SW, sp: wide ? 5.4 : 5.2, tr: 0, per, forcePer: per}, ME !== 'bs' ? {big: true} : {}));
+    SYS.forEach(L => L.svg = PIANO.toSVG(L));
+  }
+  PAGE = null; PAGEH = 0; box.style.height = ''; CURSYS = -1; showSystems(0, SYS.length);
+  // si no cabe todo, se pasa a páginas: solo las líneas que caben enteras, empezando por la que suena (como en los Groove Players)
+  requestAnimationFrame(() => { if (box.scrollHeight > box.clientHeight + 4) pageFrom(0); });
 }
-function drawDrums(box, per) {
+function buildDrums(per) {
   const D = G.dr, M = G.meter === '12/8' ? 24 : 16, nb = G.ch.split('|').length, sp = 5.4;
   const bars = []; for (let b = 0; b < nb; b++) { const r = {}; for (const k in D) { let v = D[k].slice(b * M, (b + 1) * M); if (M === 24) v = v.split('').filter((c, i) => i % 2 === 0).join(''); r[k] = v; } bars.push(r); }
-  SYS = []; let y = 0, h = ''; const meter = M === 24 ? '12/8' : '4/4';
-  for (let b0 = 0, k = 0; b0 < nb; b0 += per, k++) {
+  SYS = []; const meter = M === 24 ? '12/8' : '4/4';
+  for (let b0 = 0; b0 < nb; b0 += per) {
     let x = 0, row = '', H = 0; const slotX = {};
     for (let b = b0; b < Math.min(nb, b0 + per); b++) {
       const first = b === b0, w = (SW - 40) / per + (first ? 40 : 0);
       const r = NOTE.staff(bars[b], {W: w, sp, meter, first: b === 0, cont: !first, start: b === 0, end: b === nb - 1 ? 'repeat' : 'single'});
       row += `<g transform="translate(${x.toFixed(1)} 0)">${r.svg}</g>`; H = Math.max(H, r.H);
-      const n = M === 24 ? 12 : 16; r.slotX.forEach((sx, i) => slotX[b * M + (M === 24 ? i * 2 : i)] = x + sx); x += w;
+      r.slotX.forEach((sx, i) => slotX[b * M + (M === 24 ? i * 2 : i)] = x + sx); x += w;
     }
-    h += `<g transform="translate(0 ${y.toFixed(1)})">${row}<rect id="ph${k}" x="0" y="2" width="6" height="${(H - 4).toFixed(1)}" rx="3" class="ph" visibility="hidden"/></g>`;
-    SYS.push({bars: [b0, Math.min(nb, b0 + per)], y, H, dslot: slotX}); y += H + 8;
+    SYS.push({bars: [b0, Math.min(nb, b0 + per)], H, dslot: slotX, svg: row});
   }
-  box.innerHTML = `<svg viewBox="-4 0 ${SW + 8} ${Math.max(1, y - 8).toFixed(1)}" width="100%" role="img" aria-label="Drum part">${h}</svg>`;
 }
+let PAGE = null, PAGEH = 0, CURSYS = -1;   // [primera, última+1] líneas visibles cuando la partitura va por páginas
+function showSystems(a, z) {
+  let y = 0, g = '';
+  SYS.forEach((L, k) => { if (k < a || k >= z) return; L.y = y; g += `<g transform="translate(0 ${y.toFixed(1)})">${L.svg}<rect id="ph${k}" x="0" y="2" width="6" height="${(L.H - 4).toFixed(1)}" rx="3" class="ph" visibility="hidden"/></g>`; y += L.H + 6; });
+  const box = $('score'); box.innerHTML = `<svg viewBox="-4 0 ${SW + 8} ${Math.max(1, y - 6).toFixed(1)}" width="100%" role="img" aria-label="Score">${g}</svg>`;
+  box.style.alignContent = ''; box.scrollTop = 0;
+}
+function pageFrom(k) {
+  const box = $('score'); if (!box) return; const svg0 = box.querySelector('svg'); box.style.alignContent = 'start';
+  if (!PAGEH) { PAGEH = box.clientHeight; box.style.height = PAGEH + 'px'; }   // el recuadro no cambia de alto al pasar de página
+  const room = PAGEH - 8, wpx = (svg0 ? svg0.parentElement.clientWidth : box.clientWidth) - 16, sc = wpx / (SW + 8);
+  let z = k, h = 0; while (z < SYS.length && (z === k || h + (SYS[z].H + 6) * sc <= room)) { h += (SYS[z].H + 6) * sc; z++; }
+  PAGE = [k, z]; showSystems(k, z);
+  const svg = box.querySelector('svg'), hh = h - 6 * sc;
+  if (svg && hh > room) { svg.style.width = Math.max(50, room / hh * 100).toFixed(1) + '%'; svg.style.margin = '0 auto'; }
+}
+// pasa de página sola: cuando suena una línea que no se ve, enseña esa y las siguientes que quepan
+function follow(k) { if (k === CURSYS) return; CURSYS = k; if (PAGE && (k < PAGE[0] || k >= PAGE[1])) pageFrom(k); }
+
+// barra lateral (móvil en horizontal): play, tempo y mezclador sin bajar la página
+function initRail() {
+  document.querySelectorAll('body > .rail').forEach(r => r.remove());
+  const r = document.createElement('div'); r.className = 'rail'; r.id = 'rail'; r.setAttribute('aria-label', 'Quick controls');
+  r.innerHTML = `<button id="rplay" class="rbig" aria-label="Play"><svg viewBox="0 0 24 24"><path d="${PLAYI}"/></svg></button>
+    ${REV ? '<div class="rrow"><button id="rprev" aria-label="Previous groove">‹</button><button id="rnext" aria-label="Next groove">›</button></div>' : ''}
+    <div class="rlab">Tempo</div><div class="rrow"><button id="rtdn" aria-label="Slower">−</button><button id="rtup" aria-label="Faster">+</button></div><div class="rval" id="rbpm"></div>
+    <div class="rmix">${PARTS.map(([k, l]) => `<button data-rm="${k}" aria-pressed="${!mute[k]}">${l}</button>`).join('')}</div>`;
+  document.body.appendChild(r); document.body.classList.add('hasrail');
+  const go = sel => { const el = document.querySelector(sel); if (el && !el.disabled) el.click(); syncRail(); };
+  $('rplay').onclick = () => go('#play'); $('rtdn').onclick = () => go('.steps [data-d="-4"]'); $('rtup').onclick = () => go('.steps [data-d="4"]');
+  if (REV) { $('rprev').onclick = () => go('#prev'); $('rnext').onclick = () => go('#next'); }
+  r.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => go(`.mix button[data-m="${b.dataset.rm}"]`));
+  syncRail();
+}
+function syncRail() { const r = $('rail'); if (!r) return;
+  $('rbpm').textContent = TEMPO + ' bpm';
+  $('rplay').innerHTML = `<svg viewBox="0 0 24 24"><path d="${playing ? PAUSEI : PLAYI}"/></svg>`;
+  r.querySelectorAll('[data-rm]').forEach(b => b.setAttribute('aria-pressed', !mute[b.dataset.rm])); }
+function dropRail() { document.querySelectorAll('body > .rail').forEach(r => r.remove()); document.body.classList.remove('hasrail'); }
+const landscape = () => innerWidth > innerHeight && innerHeight < 620;
 
 // ---------------- audio (mismo motor de sonido que los Groove Players)
 let ctx = null, master = null, REVIN = null, bufs = {}, INST = {}, loaded = false, playing = false, timer = null, nextT = 0, cin = 0, POS = 0, visQ = [], openHat = null, WL = null;
@@ -219,13 +260,15 @@ function draw() {
   if (!playing) return; const now = ctx.currentTime - outLat() + 0.012;
   let last = null; while (visQ.length && visQ[0][0] <= now) last = visQ.shift();
   if (last) { const i = last[1], bar = Math.floor(i / X.n);
-    SYS.forEach((L, k) => { const r = $('ph' + k); if (!r) return; const on = bar >= L.bars[0] && bar < L.bars[1]; r.setAttribute('visibility', on ? 'visible' : 'hidden');
+    const ks = SYS.findIndex(L => bar >= L.bars[0] && bar < L.bars[1]); if (ks >= 0) follow(ks);
+    SYS.forEach((L, k) => { const r = $('ph' + k); if (!r) return; const on = k === ks; r.setAttribute('visibility', on ? 'visible' : 'hidden');
       if (on) { const x = L.dslot ? L.dslot[i] : L.slotX ? L.slotX[i] : null; if (x != null) r.setAttribute('x', (x - 3).toFixed(1)); } }); }
   requestAnimationFrame(draw);
 }
 async function play() {
   if (!G) return; await initAudio(); if (ctx.state === 'suspended') await ctx.resume(); if (!loaded) return;
   prep(); playing = true; visQ = []; POS = 0; cin = COUNTIN ? X.n / X.M.beat : 0; nextT = ctx.currentTime + 0.08; timer = setInterval(schedule, 25); schedule();
+  if (landscape() && $('score')) $('score').scrollIntoView({behavior: 'smooth', block: 'start'}); syncRail();
   $('picon').setAttribute('d', PAUSEI); $('play').setAttribute('aria-label', 'Stop'); requestAnimationFrame(draw);
   try { if ('wakeLock' in navigator && !WL) { WL = await navigator.wakeLock.request('screen'); WL.addEventListener('release', () => WL = null); } } catch (e) {}
 }
@@ -233,8 +276,8 @@ function stop() {
   if (!playing) return; playing = false; clearInterval(timer);
   for (const v of live) { try { v.g.gain.cancelScheduledValues(ctx.currentTime); v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.02); v.src.stop(ctx.currentTime + 0.1); } catch (e) {} } live.length = 0;
   if ($('picon')) { $('picon').setAttribute('d', PLAYI); $('play').setAttribute('aria-label', 'Play'); }
-  document.querySelectorAll('.ph').forEach(r => r.setAttribute('visibility', 'hidden'));
-  if (WL) { WL.release(); WL = null; }
+  document.querySelectorAll('.ph').forEach(r => r.setAttribute('visibility', 'hidden')); CURSYS = -1; if (PAGE) pageFrom(0);
+  syncRail(); if (WL) { WL.release(); WL = null; }
 }
 
 // ---------------- escáner (cámara + jsQR)
@@ -255,7 +298,7 @@ function closeScan() { if (SCAN) SCAN.getTracks().forEach(t => t.stop()); SCAN =
 
 // ---------------- inicio
 $('scan').onclick = scan; $('scanx').onclick = closeScan;
-addEventListener('resize', () => { if (G && !playing) drawScore(); });
+let RSZ = null; addEventListener('resize', () => { clearTimeout(RSZ); RSZ = setTimeout(() => { if (G && !playing) drawScore(); }, 250); });
 function meCode(k) { setMe(k, true); history.replaceState(null, '', location.pathname); toast('You are the ' + {gt: 'guitarist', kb: 'keyboard player', bs: 'bass player', dr: 'drummer'}[k] + '. Now scan any groove.'); if (G) show(G); else home(); }
 addEventListener('hashchange', () => { const me = parseMe(location.hash); if (me) return meCode(me); const c = parseCode(location.hash); if (c && (!G || String(G.n) !== c[0])) openCode(c[0], c[1]); });
 if (REV) { if (!ME) setMe('gt', false); else LOCK = false; home(); }
