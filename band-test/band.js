@@ -80,6 +80,7 @@ function show(g) {
         <div class="steps"><button data-f=".5">50%</button><button data-f=".75">75%</button><button data-f=".9">90%</button><button data-f="1">100%</button><button data-d="-4">−4</button><button data-d="4">+4</button></div></div></div>
     <div class="mix chs">${PARTS.map(([k, l]) => `<button data-m="${k}" aria-pressed="${!mute[k]}">${l}</button>`).join('')}</div>
     <div class="opts"><label><input type="checkbox" id="metro" ${METRO ? 'checked' : ''}><span>Metronome</span></label><label><input type="checkbox" id="countin" ${COUNTIN ? 'checked' : ''}><span>Count-in</span></label></div>
+    <div class="syncrow"><span>Sync</span><button id="sydn" aria-label="Show the score earlier">−</button><b id="syval">${SYNC > 0 ? '+' : ''}${SYNC} ms</b><button id="syup" aria-label="Show the score later">+</button><small>If the moving bar runs ahead of the sound, press +; if it lags behind, press −.</small></div>
     <p class="tip">${esc(g.tip)}</p></div>`;
   $('back').onclick = home;
   document.querySelectorAll('.views button').forEach(b => b.onclick = () => { ME = b.dataset.p; SV('me', ME); for (const [k] of PARTS) mute[k] = k === ME; syncUI(); drawScore(); });
@@ -97,6 +98,8 @@ function show(g) {
   $('countin').onchange = e => setCin(e.target.checked); $('metro').onchange = e => setMet(e.target.checked);
   $('qcin').onclick = () => setCin(!COUNTIN); $('qmet').onclick = () => setMet(!METRO);
   $('qfull').onclick = () => setFocus(true);
+  const sy = d => { SYNC = Math.max(-300, Math.min(300, SYNC + d)); try { localStorage.setItem('pg-sync', SYNC); } catch (e) {} $('syval').textContent = (SYNC > 0 ? '+' : '') + SYNC + ' ms'; };
+  $('sydn').onclick = () => sy(-20); $('syup').onclick = () => sy(20);
   syncUI(); drawScore(); initRail(); window.scrollTo(0, 0);
 }
 function syncUI() { syncRail();
@@ -278,14 +281,15 @@ function schedule() {
     visQ.push([t, i]); nextT += s; POS = (POS + 1) % total;
   }
 }
+let SYNC = 0; try { SYNC = +(localStorage.getItem('pg-sync') || 0) || 0; } catch (e) {}   // ajuste fino, en ms (+ = la imagen más tarde), el mismo que en los Groove Players
 const outLat = () => { try { return Math.min(0.35, (ctx.outputLatency || 0) + (ctx.baseLatency || 0)); } catch (e) { return 0; } };
 function draw() {
-  if (!playing) return; const now = ctx.currentTime - outLat() + 0.012;
+  if (!playing) return; const now = ctx.currentTime - outLat() + 0.012 - SYNC / 1000;
   let last = null; while (visQ.length && visQ[0][0] <= now) last = visQ.shift();
   if (last) { const i = last[1], bar = Math.floor(i / X.n);
     const ks = SYS.findIndex(L => bar >= L.bars[0] && bar < L.bars[1]); if (ks >= 0) follow(ks);
     SYS.forEach((L, k) => { const r = $('ph' + k); if (!r) return; const on = k === ks; r.setAttribute('visibility', on ? 'visible' : 'hidden');
-      if (on) { const x = L.dslot ? L.dslot[i] : L.slotX ? L.slotX[i] : null; if (x != null) r.setAttribute('x', (x - 3).toFixed(1)); } }); }
+      if (on) { const sl = L.dslot || L.slotX, x = sl ? sl[i] : null; if (x != null) { const nx = sl[i + 1], w = nx != null && nx > x ? Math.min(nx - x, 26) : 8; r.setAttribute('x', (x - 2).toFixed(1)); r.setAttribute('width', w.toFixed(1)); } } }); }
   requestAnimationFrame(draw);
 }
 async function play() {
