@@ -32,70 +32,73 @@ async function openCode(n, k, quiet) {
 }
 
 // ---------------- pantallas
-function stars(lv) { return '★'.repeat(lv) + '<span class="off">' + '★'.repeat(4 - lv) + '</span>'; }
+function stars(lv) { return '<span class="st">' + '★'.repeat(lv) + '<span class="off">' + '★'.repeat(4 - lv) + '</span></span>'; }
 const REV = typeof REVIEW !== 'undefined';   // copia de revisión para el autor: toda la biblioteca, sin escanear
 let META = null;
+const SCANICO = '<svg viewBox="0 0 24 24"><path d="M4 4h5v2H6v3H4V4zm11 0h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 3v-3h2v5h-5v-2h3zM8 8h3v3H8V8zm5 0h3v3h-3V8zm-5 5h3v3H8v-3zm5 0h3v3h-3v-3z"/></svg>';
+const row = (n, o, nb) => `<button class="pat grow" data-n="${n}"><span><span class="n">${n}</span> ${esc(o.t)}${o.fav ? ' <span class="fv">♥</span>' : ''}</span><small>${esc(o.style)}${nb ? ' · ' + nb + ' bars' : ''} · ${stars(o.lv)}</small></button>`;
+const youLine = () => ME ? `<div class="you">Your instrument: <b>${INSTN[ME]}</b><button id="chg" class="ghostb">Change</button></div>` : '';
 async function reviewList() {
   if (!META) { META = []; for (const n of Object.keys(REVIEW).sort((a, b) => a - b)) { try { const g = await decrypt(n, REVIEW[n]); META.push({n, t: g.t, style: g.style, lv: g.lv, nb: g.ch.split('|').length}); } catch (e) {} } }
   const sty = [...new Set(META.map(m => m.style))].sort(), f = ST('rf', {s: '', l: 0});
   const rows = META.filter(m => (!f.s || m.style === f.s) && (!f.l || m.lv === f.l));
-  $('main').innerHTML = `<section class="hero"><h1>All grooves</h1><p>Review copy: every groove of the book, without scanning. ${META.length} grooves.</p>
-    ${ME ? `<p class="you">Your instrument: <b>${INSTN[ME]}</b> <button id="chg" class="link">Change</button></p>` : ''}
+  $('view').innerHTML = `<h2>All grooves</h2><p class="muted">Review copy: every groove of the book, without scanning (${META.length}).</p>${youLine()}
     <div class="flt"><select id="fs"><option value="">All styles</option>${sty.map(x => `<option ${x === f.s ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
-    <select id="fl"><option value="0">All levels</option>${[1, 2, 3, 4].map(l => `<option value="${l}" ${l === f.l ? 'selected' : ''}>${'★'.repeat(l)}</option>`).join('')}</select></div></section>
-    <ul class="lib">${rows.map(m => `<li><button data-n="${m.n}"><b>${m.n}</b><span class="nm">${esc(m.t)}</span><span class="mt">${esc(m.style)} · ${m.nb} bars · <span class="st">${stars(m.lv)}</span></span>${LIB[m.n] && LIB[m.n].fav ? '<span class="fv">♥</span>' : ''}</button></li>`).join('')}</ul>`;
+    <select id="fl"><option value="0">All levels</option>${[1, 2, 3, 4].map(l => `<option value="${l}" ${l === f.l ? 'selected' : ''}>${'★'.repeat(l)}</option>`).join('')}</select></div>
+    <div class="list">${rows.map(m => row(m.n, Object.assign({}, m, {fav: LIB[m.n] && LIB[m.n].fav}), m.nb)).join('')}</div>`;
   $('fs').onchange = e => { f.s = e.target.value; SV('rf', f); reviewList(); }; $('fl').onchange = e => { f.l = +e.target.value; SV('rf', f); reviewList(); };
   if ($('chg')) $('chg').onclick = () => picker(reviewList);
-  document.querySelectorAll('.lib button').forEach(b => b.onclick = () => openCode(b.dataset.n, REVIEW[b.dataset.n]));
+  document.querySelectorAll('.list .pat').forEach(b => b.onclick = () => openCode(b.dataset.n, REVIEW[b.dataset.n]));
 }
 function home() {
   if (REV) { stop(); G = null; return reviewList(); }
   stop(); G = null; history.replaceState(null, '', location.pathname);
-  const items = Object.entries(LIB).sort((a, b) => b[1].ts - a[1].ts);
-  const favs = items.filter(([, o]) => o.fav), row = ([n, o]) => `<li><button data-n="${n}"><b>${n}</b><span class="nm">${esc(o.t)}</span><span class="mt">${esc(o.style)} · <span class="st">${stars(o.lv)}</span></span>${o.fav ? '<span class="fv">♥</span>' : ''}</button></li>`;
-  $('main').innerHTML = `<section class="hero"><h1>Rehearsal Grooves</h1><p>Every groove in the book has its own code. Each player scans the same code, picks an instrument and reads their own part. The app plays whoever is missing.</p>
-    ${ME ? `<p class="you">Your instrument: <b>${INSTN[ME]}</b> <button id="chg" class="link">Change</button></p>` : ''}
-    <button id="scan2" class="big">Scan a code</button></section>
-    ${favs.length ? `<h2>Favorites</h2><ul class="lib">${favs.map(row).join('')}</ul>` : ''}
-    ${items.length ? `<h2>Recently opened</h2><ul class="lib">${items.slice(0, 30).map(row).join('')}</ul>` : '<p class="hint">Grooves you open will be listed here, and you can mark your favorites with the heart.</p>'}`;
-  $('scan2').onclick = scan; if ($('chg')) $('chg').onclick = () => picker(home);
-  document.querySelectorAll('.lib button').forEach(b => b.onclick = () => { const n = b.dataset.n; openCode(n, LIB[n].k); });
+  const items = Object.entries(LIB).sort((a, b) => b[1].ts - a[1].ts), favs = items.filter(([, o]) => o.fav);
+  $('view').innerHTML = `<h2>Your grooves</h2>${youLine()}
+    ${items.length ? '' : `<div class="empty">${SCANICO}<p>Every groove in the book has its own code. Each player scans the same code and the app opens <b>their own part</b>; it plays whoever is missing.<br>Tap <b>Scan a code</b> to start.</p></div>`}
+    ${favs.length ? `<h3>Favorites</h3><div class="list">${favs.map(([n, o]) => row(n, o)).join('')}</div>` : ''}
+    ${items.length ? `<h3>Recently opened</h3><div class="list">${items.slice(0, 30).map(([n, o]) => row(n, o)).join('')}</div>` : ''}`;
+  if ($('chg')) $('chg').onclick = () => picker(home);
+  document.querySelectorAll('.list .pat').forEach(b => b.onclick = () => { const n = b.dataset.n; openCode(n, LIB[n].k); });
 }
+const PLAYI = 'M7 4.5v15l13-7.5z', PAUSEI = 'M6.5 5h4v14h-4zM13.5 5h4v14h-4z';
 function show(g) {
   if (!ME) return picker(() => show(g));
   stop(); G = g; TEMPO = g.bpm; for (const [k] of PARTS) mute[k] = k === ME;
   if (!REV) history.replaceState(null, '', '#' + g.n + '.' + LIB[g.n].k);
-  const o = LIB[g.n];
-  $('main').innerHTML = `<section class="gh"><div class="num">${g.n}</div><div class="ti"><h1>${esc(g.t)}</h1>
-      <p>${esc(g.style)} · <span class="st">${stars(g.lv)}</span> ${LVN[g.lv]}${g.swing ? ' · Swing ' + (g.swing === 8 ? '8ths' : '16ths') : ''}</p></div>
-      <button id="fav" class="fav" aria-pressed="${!!o.fav}" aria-label="Favorite">♥</button></section>
-    ${REV ? `<div class="nav"><button id="prev" ${g.n <= 1 ? 'disabled' : ''}>‹ ${g.n - 1}</button><button id="all">All grooves</button><button id="next" ${!REVIEW[g.n + 1] ? 'disabled' : ''}>${g.n + 1} ›</button></div>` : ''}
-    ${LOCK && !REV ? `<p class="you">Your part: <b>${INSTN[ME]}</b> <button id="chg" class="link">Change</button></p>` : `<div class="parts" role="tablist">${PARTS.map(([k, l]) => `<button role="tab" data-p="${k}" aria-selected="${k === ME}">${l}</button>`).join('')}</div>`}
-    <p class="tip">${esc(g.tip)}</p>
-    <div id="score" class="score"></div>
-    <section class="player">
-      <div class="mix">${PARTS.map(([k, l]) => `<button data-m="${k}" aria-pressed="${!mute[k]}"><span class="dot"></span>${l}</button>`).join('')}</div>
-      <div class="ctl"><button id="play" class="play" aria-label="Play"><svg viewBox="0 0 24 24" width="30" height="30"><path id="picon" d="M7 5v14l12-7z" fill="currentColor"/></svg></button>
-        <label class="tempo"><span id="tv">${TEMPO} bpm</span><input id="tempo" type="range" min="${Math.round(g.bpm * 0.5)}" max="${Math.round(g.bpm * 1.25)}" value="${TEMPO}"></label></div>
-      <div class="opts"><label><input type="checkbox" id="countin" ${COUNTIN ? 'checked' : ''}> Count-in</label><label><input type="checkbox" id="metro" ${METRO ? 'checked' : ''}> Click</label><span class="key">Key of ${esc(g.key.replace('b', '♭').replace('#', '♯'))}</span></div>
-    </section>`;
-  document.querySelectorAll('.parts button').forEach(b => b.onclick = () => { ME = b.dataset.p; SV('me', ME); for (const [k] of PARTS) mute[k] = k === ME; syncUI(); drawScore(); });
+  const o = LIB[g.n], nb = g.ch.split('|').length;
+  $('view').innerHTML = `<button class="btn ghost back" id="back">‹ ${REV ? 'All grooves' : 'Your grooves'}</button>
+    <div class="chtitle"><small>Groove ${g.n} · ${esc(g.style)} · ${nb} bar${nb > 1 ? 's' : ''} · Key of ${esc(g.key.replace('b', '♭').replace('#', '♯'))}</small><h2>${esc(g.t)}</h2></div>
+    <div class="lvline">${stars(g.lv)} <span>${LVN[g.lv]}</span><button id="fav" class="fav" aria-pressed="${!!o.fav}" aria-label="Favorite">♥</button></div>
+    ${LOCK && !REV ? `<div class="you">Your part: <b>${INSTN[ME]}</b><button id="chg" class="ghostb">Change</button></div>` : `<div class="views" role="group" aria-label="Part">${PARTS.map(([k, l]) => `<button data-p="${k}" aria-pressed="${k === ME}">${l}</button>`).join('')}</div>`}
+    <div class="scorewrap"><div class="score" id="score"></div></div>
+    <div class="transport"><div class="pbtns"><button id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path id="picon" d="${PLAYI}"/></svg></button><button id="prst" class="prst" aria-label="Back to start"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button></div>
+      <div style="display:grid;gap:4px;min-width:0">${REV ? `<div class="gnav"><button id="prev" ${g.n <= 1 ? 'disabled' : ''}>‹ Previous</button><button id="next" ${!REVIEW[g.n + 1] ? 'disabled' : ''}>Next ›</button></div>` : ''}
+        <div><span class="bpm"><span id="bpm">${TEMPO}</span> <small>bpm${g.meter === '12/8' ? ' (dotted quarter) · 12/8' : g.meter !== '4/4' ? ' · ' + g.meter : ''}${g.swing ? ' · swing ' + g.swing + 'ths' : ''}</small></span></div>
+        <input type="range" id="tempo" min="30" max="240" value="${TEMPO}" aria-label="Tempo">
+        <div class="steps"><button data-f=".5">50%</button><button data-f=".75">75%</button><button data-f=".9">90%</button><button data-f="1">100%</button><button data-d="-4">−4</button><button data-d="4">+4</button></div></div></div>
+    <div class="mix chs">${PARTS.map(([k, l]) => `<button data-m="${k}" aria-pressed="${!mute[k]}">${l}</button>`).join('')}</div>
+    <div class="opts"><label><input type="checkbox" id="metro" ${METRO ? 'checked' : ''}><span>Metronome</span></label><label><input type="checkbox" id="countin" ${COUNTIN ? 'checked' : ''}><span>Count-in</span></label></div>
+    <p class="tip">${esc(g.tip)}</p>`;
+  $('back').onclick = home;
+  document.querySelectorAll('.views button').forEach(b => b.onclick = () => { ME = b.dataset.p; SV('me', ME); for (const [k] of PARTS) mute[k] = k === ME; syncUI(); drawScore(); });
   document.querySelectorAll('.mix button').forEach(b => b.onclick = () => { const k = b.dataset.m; mute[k] = !mute[k]; syncUI(); });
   if ($('chg')) $('chg').onclick = () => picker(() => show(g));
-  if (REV) { $('prev').onclick = () => openCode(g.n - 1, REVIEW[g.n - 1]); $('next').onclick = () => openCode(g.n + 1, REVIEW[g.n + 1]); $('all').onclick = home; }
+  if (REV) { $('prev').onclick = () => openCode(g.n - 1, REVIEW[g.n - 1]); $('next').onclick = () => openCode(g.n + 1, REVIEW[g.n + 1]); }
   $('fav').onclick = () => { LIB[g.n].fav = !LIB[g.n].fav; SV('lib', LIB); $('fav').setAttribute('aria-pressed', LIB[g.n].fav); toast(LIB[g.n].fav ? 'Added to favorites' : 'Removed from favorites'); };
   $('play').onclick = () => playing ? stop() : play();
-  $('tempo').oninput = e => { TEMPO = +e.target.value; $('tv').textContent = TEMPO + ' bpm'; };
+  $('prst').onclick = () => { const was = playing; stop(); if (was) play(); };
+  const setT = t => { TEMPO = Math.max(30, Math.min(240, Math.round(t))); $('tempo').value = TEMPO; $('bpm').textContent = TEMPO; };
+  $('tempo').oninput = e => setT(+e.target.value);
+  document.querySelectorAll('.steps button').forEach(b => b.onclick = () => setT(b.dataset.f ? g.bpm * +b.dataset.f : TEMPO + +b.dataset.d));
   $('countin').onchange = e => { COUNTIN = e.target.checked; SV('countin', COUNTIN); };
   $('metro').onchange = e => { METRO = e.target.checked; SV('metro', METRO); };
   syncUI(); drawScore(); window.scrollTo(0, 0);
 }
 function syncUI() {
-  document.querySelectorAll('.parts button').forEach(b => b.setAttribute('aria-selected', b.dataset.p === ME));
+  document.querySelectorAll('.views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === ME));
   document.querySelectorAll('.mix button').forEach(b => { b.setAttribute('aria-pressed', !mute[b.dataset.m]); b.classList.toggle('me', b.dataset.m === ME); });
 }
-
-// ---------------- partitura de la parte elegida
 let SYS = [], SW = 0;
 function pat(k) { const P = Object.assign({}, G[k]); return P; }
 function drawScore() {
@@ -174,6 +177,7 @@ function note(inst, m, t, dur, lv, from) {
   if (live.length > 48) { const o = live.shift(); o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, 0.02); try { o.src.stop(t + 0.15); } catch (e) {} }
 }
 let X = null;   // partes expandidas
+const GTV = 1.9;   // volumen de la guitarra en la mezcla de banda
 function prep() {
   X = {gt: PIANO.expand(G.gt), kb: PIANO.expand(G.kb), bs: PIANO.expand(G.bs)};
   X.M = X.gt.M; X.n = X.gt.n; X.nb = X.gt.nb;
@@ -188,11 +192,11 @@ function schedule() {
     if (!mute.gt) for (const nt of X.gt.hands.gt || []) if (nt.s === i) {
       const tone = 'g' + (G.tone || 'clean'); let dur = (nt.d + (nt.wrap || 0)) * s * (nt.d <= 2 ? 0.85 : 0.97);
       if (nt.art === 's' || nt.art === 'a') dur = Math.min(dur, s * 1.2);
-      const ghost = nt.art === 'x', palm = nt.art === 'm' || nt.pm, lv = .5 / Math.sqrt(Math.max(1, nt.ps.length) * 0.6) * (nt.v / 0.85) * accOf(nt.art) * (ghost ? .5 : 1) * 0.9;
+      const ghost = nt.art === 'x', palm = nt.art === 'm' || nt.pm, PMD = tone !== 'gclean' && !!INST[tone], lv = .5 / Math.sqrt(Math.max(1, nt.ps.length) * 0.6) * (nt.v / 0.85) * accOf(nt.art) * (ghost ? .5 : 1) * GTV;   // 30/11: guitarra más alta (en banda se perdía)
       const order = nt.ps.map((p, k) => k); if (nt.art === 'U') order.reverse();
       const gap = nt.ps.length > 1 ? (nt.art === 'D' || nt.art === 'U' ? .011 : .006) : 0;
       order.forEach((k, j) => { const m = nt.ps[k].m, tt = t + j * gap;
-        if (ghost) note('gmute', m, tt, .05, lv * 1.2); else note(palm ? 'gmute' : (INST[tone] ? tone : 'gclean'), m, tt, palm ? Math.min(dur, .16) : dur, lv, nt.art === 'b' ? m - 2 : null); });
+        if (ghost) note('gmute', m, tt, .05, lv * 1.2); else note(palm ? (PMD ? tone : 'gmute') : (INST[tone] ? tone : 'gclean'), m, tt, palm ? Math.min(dur, PMD ? .2 : .16) : dur, palm && PMD ? lv * 1.15 : lv, nt.art === 'b' ? m - 2 : null); });
     }
     if (!mute.kb) for (const hand of ['rh', 'lh']) for (const nt of X.kb.hands[hand] || []) if (nt.s === i) {
       let dur = (nt.d + (nt.wrap || 0)) * s * (nt.d <= 2 ? 0.85 : 0.97); if (nt.art === 's' || nt.art === 'a') dur = Math.min(dur, s * 1.2);
@@ -222,13 +226,13 @@ function draw() {
 async function play() {
   if (!G) return; await initAudio(); if (ctx.state === 'suspended') await ctx.resume(); if (!loaded) return;
   prep(); playing = true; visQ = []; POS = 0; cin = COUNTIN ? X.n / X.M.beat : 0; nextT = ctx.currentTime + 0.08; timer = setInterval(schedule, 25); schedule();
-  $('picon').setAttribute('d', 'M6.5 5h4v14h-4zM13.5 5h4v14h-4z'); $('play').setAttribute('aria-label', 'Stop'); requestAnimationFrame(draw);
+  $('picon').setAttribute('d', PAUSEI); $('play').setAttribute('aria-label', 'Stop'); requestAnimationFrame(draw);
   try { if ('wakeLock' in navigator && !WL) { WL = await navigator.wakeLock.request('screen'); WL.addEventListener('release', () => WL = null); } } catch (e) {}
 }
 function stop() {
   if (!playing) return; playing = false; clearInterval(timer);
   for (const v of live) { try { v.g.gain.cancelScheduledValues(ctx.currentTime); v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.02); v.src.stop(ctx.currentTime + 0.1); } catch (e) {} } live.length = 0;
-  if ($('picon')) { $('picon').setAttribute('d', 'M7 5v14l12-7z'); $('play').setAttribute('aria-label', 'Play'); }
+  if ($('picon')) { $('picon').setAttribute('d', PLAYI); $('play').setAttribute('aria-label', 'Play'); }
   document.querySelectorAll('.ph').forEach(r => r.setAttribute('visibility', 'hidden'));
   if (WL) { WL.release(); WL = null; }
 }
@@ -250,7 +254,7 @@ async function scan() {
 function closeScan() { if (SCAN) SCAN.getTracks().forEach(t => t.stop()); SCAN = null; $('scanner').hidden = true; }
 
 // ---------------- inicio
-$('home').onclick = home; $('scan').onclick = scan; $('scanx').onclick = closeScan;
+$('scan').onclick = scan; $('scanx').onclick = closeScan;
 addEventListener('resize', () => { if (G && !playing) drawScore(); });
 function meCode(k) { setMe(k, true); history.replaceState(null, '', location.pathname); toast('You are the ' + {gt: 'guitarist', kb: 'keyboard player', bs: 'bass player', dr: 'drummer'}[k] + '. Now scan any groove.'); if (G) show(G); else home(); }
 addEventListener('hashchange', () => { const me = parseMe(location.hash); if (me) return meCode(me); const c = parseCode(location.hash); if (c && (!G || String(G.n) !== c[0])) openCode(c[0], c[1]); });
