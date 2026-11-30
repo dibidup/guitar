@@ -50,7 +50,7 @@ async function reviewList() {
   if ($('chg')) $('chg').onclick = () => picker(reviewList);
   document.querySelectorAll('.list .pat').forEach(b => b.onclick = () => openCode(b.dataset.n, REVIEW[b.dataset.n]));
 }
-function home() { dropRail();
+function home() { dropRail(); if (document.body.classList.contains('focus')) setFocus(false);
   if (REV) { stop(); G = null; return reviewList(); }
   stop(); G = null; history.replaceState(null, '', location.pathname);
   const items = Object.entries(LIB).sort((a, b) => b[1].ts - a[1].ts), favs = items.filter(([, o]) => o.fav);
@@ -71,7 +71,8 @@ function show(g) {
     <div class="chtitle"><small>Groove ${g.n} · ${esc(g.style)} · ${nb} bar${nb > 1 ? 's' : ''} · Key of ${esc(g.key.replace('b', '♭').replace('#', '♯'))}</small><h2>${esc(g.t)}</h2></div>
     <div class="lvline">${stars(g.lv)} <span>${LVN[g.lv]}</span><button id="fav" class="fav" aria-pressed="${!!o.fav}" aria-label="Favorite">♥</button></div>
     ${LOCK && !REV ? `<div class="you">Your part: <b>${INSTN[ME]}</b><button id="chg" class="ghostb">Change</button></div>` : `<div class="views" role="group" aria-label="Part">${PARTS.map(([k, l]) => `<button data-p="${k}" aria-pressed="${k === ME}">${l}</button>`).join('')}</div>`}
-    <div class="scorewrap"><div class="score" id="score"></div></div>
+    <div id="player"><div class="scorewrap"><div class="score" id="score"></div></div>
+    <div class="seekrow"><div class="qbtns"><button id="qmet" aria-pressed="${METRO}" title="Metronome" aria-label="Metronome"><svg viewBox="0 0 24 24"><path d="M9.2 2h5.6l4.6 18.5c.2.8-.4 1.5-1.2 1.5H5.8c-.8 0-1.4-.7-1.2-1.5zM10.6 4l-3.3 14h9.4l-1.2-5-3.6 3.3-1.1-1.1 4.2-3.9L13.4 4z"/></svg></button><button id="qcin" aria-pressed="${COUNTIN}" title="Count-in" aria-label="Count-in"><b>1234</b></button><button id="qfull" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button></div></div>
     <div class="transport"><div class="pbtns"><button id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path id="picon" d="${PLAYI}"/></svg></button><button id="prst" class="prst" aria-label="Back to start"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button></div>
       <div style="display:grid;gap:4px;min-width:0">${REV ? `<div class="gnav"><button id="prev" ${g.n <= 1 ? 'disabled' : ''}>‹ Previous</button><button id="next" ${!REVIEW[g.n + 1] ? 'disabled' : ''}>Next ›</button></div>` : ''}
         <div><span class="bpm"><span id="bpm">${TEMPO}</span> <small>bpm${g.meter === '12/8' ? ' (dotted quarter) · 12/8' : g.meter !== '4/4' ? ' · ' + g.meter : ''}${g.swing ? ' · swing ' + g.swing + 'ths' : ''}</small></span></div>
@@ -79,7 +80,7 @@ function show(g) {
         <div class="steps"><button data-f=".5">50%</button><button data-f=".75">75%</button><button data-f=".9">90%</button><button data-f="1">100%</button><button data-d="-4">−4</button><button data-d="4">+4</button></div></div></div>
     <div class="mix chs">${PARTS.map(([k, l]) => `<button data-m="${k}" aria-pressed="${!mute[k]}">${l}</button>`).join('')}</div>
     <div class="opts"><label><input type="checkbox" id="metro" ${METRO ? 'checked' : ''}><span>Metronome</span></label><label><input type="checkbox" id="countin" ${COUNTIN ? 'checked' : ''}><span>Count-in</span></label></div>
-    <p class="tip">${esc(g.tip)}</p>`;
+    <p class="tip">${esc(g.tip)}</p></div>`;
   $('back').onclick = home;
   document.querySelectorAll('.views button').forEach(b => b.onclick = () => { ME = b.dataset.p; SV('me', ME); for (const [k] of PARTS) mute[k] = k === ME; syncUI(); drawScore(); });
   document.querySelectorAll('.mix button').forEach(b => b.onclick = () => { const k = b.dataset.m; mute[k] = !mute[k]; syncUI(); });
@@ -91,8 +92,11 @@ function show(g) {
   const setT = t => { TEMPO = Math.max(30, Math.min(240, Math.round(t))); $('tempo').value = TEMPO; $('bpm').textContent = TEMPO; syncRail(); };
   $('tempo').oninput = e => setT(+e.target.value);
   document.querySelectorAll('.steps button').forEach(b => b.onclick = () => setT(b.dataset.f ? g.bpm * +b.dataset.f : TEMPO + +b.dataset.d));
-  $('countin').onchange = e => { COUNTIN = e.target.checked; SV('countin', COUNTIN); };
-  $('metro').onchange = e => { METRO = e.target.checked; SV('metro', METRO); };
+  const setCin = v => { COUNTIN = v; SV('countin', v); $('countin').checked = v; $('qcin').setAttribute('aria-pressed', v); };
+  const setMet = v => { METRO = v; SV('metro', v); $('metro').checked = v; $('qmet').setAttribute('aria-pressed', v); };
+  $('countin').onchange = e => setCin(e.target.checked); $('metro').onchange = e => setMet(e.target.checked);
+  $('qcin').onclick = () => setCin(!COUNTIN); $('qmet').onclick = () => setMet(!METRO);
+  $('qfull').onclick = () => setFocus(true);
   syncUI(); drawScore(); initRail(); window.scrollTo(0, 0);
 }
 function syncUI() { syncRail();
@@ -104,7 +108,7 @@ function pat(k) { const P = Object.assign({}, G[k]); return P; }
 function drawScore() {
   const box = $('score'); if (!box || !G) return;
   const wide = innerWidth >= 760, nb = G.ch.split('|').length, per = wide ? Math.min(4, nb) : Math.min(2, nb);
-  SW = wide ? 700 : 380;
+  SW = wide ? 700 : document.body.classList.contains('focus') && innerWidth < innerHeight ? 320 : 380;   // pantalla completa en vertical: más grande
   if (ME === 'dr') buildDrums(per);
   else {
     const P = pat(ME); P.per = per;
@@ -139,7 +143,7 @@ function showSystems(a, z) {
 }
 function pageFrom(k) {
   const box = $('score'); if (!box) return; const svg0 = box.querySelector('svg'); box.style.alignContent = 'start';
-  if (!PAGEH) { PAGEH = landscape() ? Math.min(box.clientHeight, innerHeight - 16) : box.clientHeight; box.style.height = PAGEH + 'px'; }   // el recuadro no cambia de alto al pasar de página; en horizontal, nunca más alto que la pantalla
+  if (!PAGEH) { PAGEH = landscape() || document.body.classList.contains('focus') ? Math.min(box.clientHeight, innerHeight - 16) : box.clientHeight; box.style.height = PAGEH + 'px'; }   // el recuadro no cambia de alto al pasar de página; en horizontal, nunca más alto que la pantalla
   const room = PAGEH - 8, wpx = (svg0 ? svg0.parentElement.clientWidth : box.clientWidth) - 16, sc = wpx / (SW + 8);
   let z = k, h = 0; while (z < SYS.length && (z === k || h + (SYS[z].H + 6) * sc <= room)) { h += (SYS[z].H + 6) * sc; z++; }
   PAGE = [k, z]; showSystems(k, z);
@@ -164,11 +168,30 @@ function initRail() {
   r.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => go(`.mix button[data-m="${b.dataset.rm}"]`));
   syncRail();
 }
-function syncRail() { const r = $('rail'); if (!r) return;
+function syncRail() { syncFbar(); const r = $('rail'); if (!r) return;
   $('rbpm').textContent = TEMPO + ' bpm';
   $('rplay').innerHTML = `<svg viewBox="0 0 24 24"><path d="${playing ? PAUSEI : PLAYI}"/></svg>`;
   r.querySelectorAll('[data-rm]').forEach(b => b.setAttribute('aria-pressed', !mute[b.dataset.rm])); }
 function dropRail() { document.querySelectorAll('body > .rail').forEach(r => r.remove()); document.body.classList.remove('hasrail'); }
+// pantalla completa: solo la partitura; botones de play, inicio y «volver» flotando
+function setFocus(on) {
+  document.body.classList.toggle('focus', on);
+  try { if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {}
+  document.querySelectorAll('body > .fbar').forEach(x => x.remove()); if (on) buildFbar();
+  setTimeout(() => { if ($('score')) drawScore(); if ($('player')) $('player').scrollIntoView({block: 'start'}); }, 120);
+}
+function buildFbar() {
+  const fb = document.createElement('div'); fb.className = 'fbar';
+  fb.innerHTML = '<button class="fprst" aria-label="Back to start"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button><button class="fplay" aria-label="Play"></button><button class="fexit" aria-label="Exit full screen"><svg viewBox="0 0 24 24"><path d="M10 4v6H4V8h4V4zm4 0h2v4h4v2h-6zM4 14h6v6H8v-4H4zm10 0h6v2h-4v4h-2z"/></svg>Back</button>';
+  document.body.appendChild(fb);
+  fb.querySelector('.fplay').onclick = () => { $('play') && $('play').click(); syncFbar(); };
+  fb.querySelector('.fprst').onclick = () => { $('prst') && $('prst').click(); syncFbar(); };
+  fb.querySelector('.fexit').onclick = () => setFocus(false);
+  syncFbar();
+}
+function syncFbar() { const b = document.querySelector('body > .fbar .fplay'); if (b) b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${playing ? PAUSEI : PLAYI}"/></svg>`; }
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('focus')) setFocus(false); });
 const landscape = () => innerWidth > innerHeight && innerHeight < 620;
 
 // ---------------- audio (mismo motor de sonido que los Groove Players)
