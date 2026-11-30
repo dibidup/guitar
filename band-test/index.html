@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Band Grooves</title>
+<title>Rehearsal Grooves</title>
 <meta name="theme-color" content="#14161a"><meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
@@ -18,6 +18,8 @@ h2{font-size:15px;text-transform:uppercase;letter-spacing:.6px;color:var(--grey)
 .lib{list-style:none;margin:0;padding:0}.lib li{margin:0 0 8px}.lib button{width:100%;display:grid;grid-template-columns:44px 1fr auto;grid-template-rows:auto auto;align-items:center;text-align:left;gap:0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;font:15px var(--body);color:var(--ink)}
 .lib b{grid-row:1/3;display:grid;place-items:center;height:36px;border-radius:9px;background:var(--ink);color:#fff}.lib .nm{font-weight:700}.lib .mt{grid-column:2;color:var(--grey);font-size:13px}.lib .fv{grid-row:1/3;grid-column:3;color:var(--acc)}
 .hint{color:var(--grey)}
+.flt{display:flex;gap:8px}.flt select{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;font:15px var(--body);background:#fff}
+.nav{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:6px;margin:0 0 10px}.nav button{padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;font:600 14px var(--body)}.nav button:disabled{opacity:.4}
 .st{color:var(--acc);letter-spacing:1px}.st .off{color:#d7d9dc}
 .gh{display:flex;gap:12px;align-items:center;margin:4px 0 10px}.num{min-width:48px;height:42px;padding:0 6px;display:grid;place-items:center;border-radius:10px;background:var(--ink);color:#fff;font-weight:800;font-size:20px}
 .ti{flex:1}.ti h1{font-size:21px;margin:0}.ti p{margin:2px 0 0;color:var(--grey);font-size:14px}
@@ -42,7 +44,7 @@ h2{font-size:15px;text-transform:uppercase;letter-spacing:.6px;color:var(--grey)
 .pk h2{color:var(--ink);text-transform:none;letter-spacing:0;font-size:20px;margin:0 0 6px}.pk p{color:var(--grey);margin:0 0 12px;line-height:1.4}.pk button{display:block;width:100%;margin:0 0 8px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fff;font:700 17px var(--body)}
 .you{margin:0 0 10px;color:var(--grey);font-size:15px}.you b{color:var(--ink)}.link{border:0;background:none;color:var(--acc);font:600 15px var(--body);padding:0 0 0 6px;text-decoration:underline}
 </style></head><body>
-<header><b>Band Grooves</b><button id="home">Library</button><button id="scan">Scan</button></header>
+<header><b>Rehearsal Grooves</b><button id="home">Library</button><button id="scan">Scan</button></header>
 <main id="main"></main>
 <div id="scanner" hidden><video id="cam" playsinline muted></video><p>Point the camera at a groove code</p><button id="scanx">Close</button></div>
 <div id="toast" hidden></div>

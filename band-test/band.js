@@ -1,4 +1,4 @@
-// Band Grooves — app de banda. Cada código del libro abre un groove (cifrado con la clave que lleva el código).
+// Rehearsal Grooves — app de banda. Cada código del libro abre un groove (cifrado con la clave que lleva el código).
 // Usa PIANO (pianoeng.js), NOTE (drumnote.js), INSTS (insts*.js, extra.js), ASSETS (drums.js, extra.js), GROOVES (grooves.js), jsQR.
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -33,11 +33,27 @@ async function openCode(n, k, quiet) {
 
 // ---------------- pantallas
 function stars(lv) { return '★'.repeat(lv) + '<span class="off">' + '★'.repeat(4 - lv) + '</span>'; }
+const REV = typeof REVIEW !== 'undefined';   // copia de revisión para el autor: toda la biblioteca, sin escanear
+let META = null;
+async function reviewList() {
+  if (!META) { META = []; for (const n of Object.keys(REVIEW).sort((a, b) => a - b)) { try { const g = await decrypt(n, REVIEW[n]); META.push({n, t: g.t, style: g.style, lv: g.lv, nb: g.ch.split('|').length}); } catch (e) {} } }
+  const sty = [...new Set(META.map(m => m.style))].sort(), f = ST('rf', {s: '', l: 0});
+  const rows = META.filter(m => (!f.s || m.style === f.s) && (!f.l || m.lv === f.l));
+  $('main').innerHTML = `<section class="hero"><h1>All grooves</h1><p>Review copy: every groove of the book, without scanning. ${META.length} grooves.</p>
+    ${ME ? `<p class="you">Your instrument: <b>${INSTN[ME]}</b> <button id="chg" class="link">Change</button></p>` : ''}
+    <div class="flt"><select id="fs"><option value="">All styles</option>${sty.map(x => `<option ${x === f.s ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+    <select id="fl"><option value="0">All levels</option>${[1, 2, 3, 4].map(l => `<option value="${l}" ${l === f.l ? 'selected' : ''}>${'★'.repeat(l)}</option>`).join('')}</select></div></section>
+    <ul class="lib">${rows.map(m => `<li><button data-n="${m.n}"><b>${m.n}</b><span class="nm">${esc(m.t)}</span><span class="mt">${esc(m.style)} · ${m.nb} bars · <span class="st">${stars(m.lv)}</span></span>${LIB[m.n] && LIB[m.n].fav ? '<span class="fv">♥</span>' : ''}</button></li>`).join('')}</ul>`;
+  $('fs').onchange = e => { f.s = e.target.value; SV('rf', f); reviewList(); }; $('fl').onchange = e => { f.l = +e.target.value; SV('rf', f); reviewList(); };
+  if ($('chg')) $('chg').onclick = () => picker(reviewList);
+  document.querySelectorAll('.lib button').forEach(b => b.onclick = () => openCode(b.dataset.n, REVIEW[b.dataset.n]));
+}
 function home() {
+  if (REV) { stop(); G = null; return reviewList(); }
   stop(); G = null; history.replaceState(null, '', location.pathname);
   const items = Object.entries(LIB).sort((a, b) => b[1].ts - a[1].ts);
   const favs = items.filter(([, o]) => o.fav), row = ([n, o]) => `<li><button data-n="${n}"><b>${n}</b><span class="nm">${esc(o.t)}</span><span class="mt">${esc(o.style)} · <span class="st">${stars(o.lv)}</span></span>${o.fav ? '<span class="fv">♥</span>' : ''}</button></li>`;
-  $('main').innerHTML = `<section class="hero"><h1>Band Grooves</h1><p>Every groove in the book has its own code. Each player scans the same code, picks an instrument and reads their own part. The app plays whoever is missing.</p>
+  $('main').innerHTML = `<section class="hero"><h1>Rehearsal Grooves</h1><p>Every groove in the book has its own code. Each player scans the same code, picks an instrument and reads their own part. The app plays whoever is missing.</p>
     ${ME ? `<p class="you">Your instrument: <b>${INSTN[ME]}</b> <button id="chg" class="link">Change</button></p>` : ''}
     <button id="scan2" class="big">Scan a code</button></section>
     ${favs.length ? `<h2>Favorites</h2><ul class="lib">${favs.map(row).join('')}</ul>` : ''}
@@ -48,12 +64,13 @@ function home() {
 function show(g) {
   if (!ME) return picker(() => show(g));
   stop(); G = g; TEMPO = g.bpm; for (const [k] of PARTS) mute[k] = k === ME;
-  history.replaceState(null, '', '#' + g.n + '.' + LIB[g.n].k);
+  if (!REV) history.replaceState(null, '', '#' + g.n + '.' + LIB[g.n].k);
   const o = LIB[g.n];
   $('main').innerHTML = `<section class="gh"><div class="num">${g.n}</div><div class="ti"><h1>${esc(g.t)}</h1>
       <p>${esc(g.style)} · <span class="st">${stars(g.lv)}</span> ${LVN[g.lv]}${g.swing ? ' · Swing ' + (g.swing === 8 ? '8ths' : '16ths') : ''}</p></div>
       <button id="fav" class="fav" aria-pressed="${!!o.fav}" aria-label="Favorite">♥</button></section>
-    ${LOCK ? `<p class="you">Your part: <b>${INSTN[ME]}</b> <button id="chg" class="link">Change</button></p>` : `<div class="parts" role="tablist">${PARTS.map(([k, l]) => `<button role="tab" data-p="${k}" aria-selected="${k === ME}">${l}</button>`).join('')}</div>`}
+    ${REV ? `<div class="nav"><button id="prev" ${g.n <= 1 ? 'disabled' : ''}>‹ ${g.n - 1}</button><button id="all">All grooves</button><button id="next" ${!REVIEW[g.n + 1] ? 'disabled' : ''}>${g.n + 1} ›</button></div>` : ''}
+    ${LOCK && !REV ? `<p class="you">Your part: <b>${INSTN[ME]}</b> <button id="chg" class="link">Change</button></p>` : `<div class="parts" role="tablist">${PARTS.map(([k, l]) => `<button role="tab" data-p="${k}" aria-selected="${k === ME}">${l}</button>`).join('')}</div>`}
     <p class="tip">${esc(g.tip)}</p>
     <div id="score" class="score"></div>
     <section class="player">
@@ -65,6 +82,7 @@ function show(g) {
   document.querySelectorAll('.parts button').forEach(b => b.onclick = () => { ME = b.dataset.p; SV('me', ME); for (const [k] of PARTS) mute[k] = k === ME; syncUI(); drawScore(); });
   document.querySelectorAll('.mix button').forEach(b => b.onclick = () => { const k = b.dataset.m; mute[k] = !mute[k]; syncUI(); });
   if ($('chg')) $('chg').onclick = () => picker(() => show(g));
+  if (REV) { $('prev').onclick = () => openCode(g.n - 1, REVIEW[g.n - 1]); $('next').onclick = () => openCode(g.n + 1, REVIEW[g.n + 1]); $('all').onclick = home; }
   $('fav').onclick = () => { LIB[g.n].fav = !LIB[g.n].fav; SV('lib', LIB); $('fav').setAttribute('aria-pressed', LIB[g.n].fav); toast(LIB[g.n].fav ? 'Added to favorites' : 'Removed from favorites'); };
   $('play').onclick = () => playing ? stop() : play();
   $('tempo').oninput = e => { TEMPO = +e.target.value; $('tv').textContent = TEMPO + ' bpm'; };
@@ -236,5 +254,6 @@ $('home').onclick = home; $('scan').onclick = scan; $('scanx').onclick = closeSc
 addEventListener('resize', () => { if (G && !playing) drawScore(); });
 function meCode(k) { setMe(k, true); history.replaceState(null, '', location.pathname); toast('You are the ' + {gt: 'guitarist', kb: 'keyboard player', bs: 'bass player', dr: 'drummer'}[k] + '. Now scan any groove.'); if (G) show(G); else home(); }
 addEventListener('hashchange', () => { const me = parseMe(location.hash); if (me) return meCode(me); const c = parseCode(location.hash); if (c && (!G || String(G.n) !== c[0])) openCode(c[0], c[1]); });
-{ const me = parseMe(location.hash), c = parseCode(location.hash); if (me) meCode(me); else if (c) openCode(c[0], c[1]); else home(); }
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (REV) { if (!ME) setMe('gt', false); else LOCK = false; home(); }
+else { const me = parseMe(location.hash), c = parseCode(location.hash); if (me) meCode(me); else if (c) openCode(c[0], c[1]); else home(); }
+if (!REV && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
