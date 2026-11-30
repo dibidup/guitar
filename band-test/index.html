@@ -345,6 +345,8 @@ body.focus main>*:not(#view){display:none!important}
 .syncrow button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--cell);color:var(--fg);font:700 16px var(--body);cursor:pointer}
 .syncrow b{color:var(--fg);min-width:64px;text-align:center}
 .syncrow small{flex-basis:100%;font:500 11.5px var(--body);color:var(--muted)}
+
+@media (orientation:landscape) and (max-height:560px) and (min-width:560px){body.hasrail .score{max-height:calc(100vh - 16px)!important;max-height:calc(100svh - 16px)!important}}
 </style></head><body>
 <main>
   <div class="top"><div class="brandrow"><div class="logo" role="img" aria-label="Dibidup Music"></div><div class="brand"><small>Dibidup Music · Rehearsal Grooves</small>Band Player</div></div><button class="btn" id="scan"><svg viewBox="0 0 24 24"><path d="M4 4h5v2H6v3H4V4zm11 0h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 3v-3h2v5h-5v-2h3zM8 8h3v3H8V8zm5 0h3v3h-3V8zm-5 5h3v3H8v-3zm5 0h3v3h-3v-3z"/></svg>Scan a code</button></div>

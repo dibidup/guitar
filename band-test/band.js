@@ -111,9 +111,9 @@ function drawScore() {
     SYS = (ME === 'bs' ? PIANO.systemsBass : ME === 'gt' ? PIANO.systemsGtr : PIANO.systems)(P, Object.assign({W: SW, sp: wide ? 5.4 : 5.2, tr: 0, per, forcePer: per}, ME !== 'bs' ? {big: true} : {}));
     SYS.forEach(L => L.svg = PIANO.toSVG(L));
   }
-  PAGE = null; PAGEH = 0; box.style.height = ''; CURSYS = -1; showSystems(0, SYS.length);
+  const keep = playing ? CURSYS : -1; PAGE = null; PAGEH = 0; box.style.height = ''; CURSYS = keep; showSystems(0, SYS.length);
   // si no cabe todo, se pasa a páginas: solo las líneas que caben enteras, empezando por la que suena (como en los Groove Players)
-  requestAnimationFrame(() => { if (box.scrollHeight > box.clientHeight + 4) pageFrom(0); });
+  requestAnimationFrame(() => { if (box.scrollHeight > box.clientHeight + 4 || (landscape() && box.scrollHeight > innerHeight - 16)) pageFrom(playing && CURSYS >= 0 ? CURSYS : 0); });
 }
 function buildDrums(per) {
   const D = G.dr, M = G.meter === '12/8' ? 24 : 16, nb = G.ch.split('|').length, sp = 5.4;
@@ -139,7 +139,7 @@ function showSystems(a, z) {
 }
 function pageFrom(k) {
   const box = $('score'); if (!box) return; const svg0 = box.querySelector('svg'); box.style.alignContent = 'start';
-  if (!PAGEH) { PAGEH = box.clientHeight; box.style.height = PAGEH + 'px'; }   // el recuadro no cambia de alto al pasar de página
+  if (!PAGEH) { PAGEH = landscape() ? Math.min(box.clientHeight, innerHeight - 16) : box.clientHeight; box.style.height = PAGEH + 'px'; }   // el recuadro no cambia de alto al pasar de página; en horizontal, nunca más alto que la pantalla
   const room = PAGEH - 8, wpx = (svg0 ? svg0.parentElement.clientWidth : box.clientWidth) - 16, sc = wpx / (SW + 8);
   let z = k, h = 0; while (z < SYS.length && (z === k || h + (SYS[z].H + 6) * sc <= room)) { h += (SYS[z].H + 6) * sc; z++; }
   PAGE = [k, z]; showSystems(k, z);
@@ -298,7 +298,8 @@ function closeScan() { if (SCAN) SCAN.getTracks().forEach(t => t.stop()); SCAN =
 
 // ---------------- inicio
 $('scan').onclick = scan; $('scanx').onclick = closeScan;
-let RSZ = null; addEventListener('resize', () => { clearTimeout(RSZ); RSZ = setTimeout(() => { if (G && !playing) drawScore(); }, 250); });
+// al girar el móvil (también sonando) se rehace la partitura para la pantalla nueva y, en horizontal, se coloca arriba
+let RSZ = null; addEventListener('resize', () => { clearTimeout(RSZ); RSZ = setTimeout(() => { if (!G) return; drawScore(); if (landscape()) requestAnimationFrame(() => requestAnimationFrame(() => { const b = $('score'); if (b) b.scrollIntoView({block: 'start'}); })); }, 250); });
 function meCode(k) { setMe(k, true); history.replaceState(null, '', location.pathname); toast('You are the ' + {gt: 'guitarist', kb: 'keyboard player', bs: 'bass player', dr: 'drummer'}[k] + '. Now scan any groove.'); if (G) show(G); else home(); }
 addEventListener('hashchange', () => { const me = parseMe(location.hash); if (me) return meCode(me); const c = parseCode(location.hash); if (c && (!G || String(G.n) !== c[0])) openCode(c[0], c[1]); });
 if (REV) { if (!ME) setMe('gt', false); else LOCK = false; home(); }
