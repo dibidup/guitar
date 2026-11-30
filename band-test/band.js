@@ -4,8 +4,9 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const PARTS = [['gt', 'Guitar'], ['kb', 'Keys'], ['bs', 'Bass'], ['dr', 'Drums']];
 const LVN = {1: 'Easy', 2: 'Medium', 3: 'Hard', 4: 'Challenge'};
-const ST = (k, d) => { try { const v = localStorage.getItem('bg-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
-const SV = (k, v) => { try { localStorage.setItem('bg-' + k, JSON.stringify(v)); } catch (e) {} };
+const PFX = typeof REVIEW !== 'undefined' ? 'bandrev-' : 'band-';
+const ST = (k, d) => { try { const v = localStorage.getItem(PFX + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const SV = (k, v) => { try { localStorage.setItem(PFX + k, JSON.stringify(v)); } catch (e) {} };
 let G = null, ME = ST('me', null), LOCK = ST('lock', false), mute = {gt: false, kb: false, bs: false, dr: false}, TEMPO = 100, COUNTIN = ST('countin', true), METRO = ST('metro', false);
 let LIB = ST('lib', {});        // n → {k, t, style, lv, fav, ts}
 
@@ -22,7 +23,7 @@ const INSTN = Object.fromEntries(PARTS);
 function parseMe(s) { const m = /#me=(gt|kb|bs|dr)\b/.exec(String(s || '')); return m ? m[1] : null; }
 function setMe(k, lock) { ME = k; LOCK = lock; SV('me', ME); SV('lock', LOCK); const d = $('pick'); if (d) d.hidden = true; }
 function picker(then) {
-  const d = $('pick'); d.hidden = false;
+  const d = $('pick'); d.hidden = false; const cx = $('pickx'); if (cx) { cx.hidden = !ME; cx.onclick = () => d.hidden = true; } d.onclick = e => { if (e.target === d && ME) d.hidden = true; };
   d.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => { setMe(b.dataset.i, true); d.hidden = true; then && then(); });
 }
 function parseCode(s) { s = String(s || '').trim(); const i = s.indexOf('#'); if (i >= 0) s = s.slice(i + 1); const m = /^(\d{1,3})\.([A-Za-z0-9_-]{16,})$/.exec(s); return m ? [m[1], m[2]] : null; }
@@ -34,14 +35,14 @@ async function openCode(n, k, quiet) {
 // ---------------- pantallas
 function stars(lv) { return '<span class="st">' + '★'.repeat(lv) + '<span class="off">' + '★'.repeat(4 - lv) + '</span></span>'; }
 const REV = typeof REVIEW !== 'undefined';   // copia de revisión para el autor: toda la biblioteca, sin escanear
-let META = null;
+let META = null, REVLIST = null;
 const SCANICO = '<svg viewBox="0 0 24 24"><path d="M4 4h5v2H6v3H4V4zm11 0h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 3v-3h2v5h-5v-2h3zM8 8h3v3H8V8zm5 0h3v3h-3V8zm-5 5h3v3H8v-3zm5 0h3v3h-3v-3z"/></svg>';
 const row = (n, o, nb) => `<button class="pat grow" data-n="${n}"><span><span class="n">${n}</span> ${esc(o.t)}${o.fav ? ' <span class="fv">♥</span>' : ''}</span><small>${esc(o.style)}${nb ? ' · ' + nb + ' bars' : ''} · ${stars(o.lv)}</small></button>`;
 const youLine = () => ME ? `<div class="you">Your instrument: <b>${INSTN[ME]}</b><button id="chg" class="ghostb">Change</button></div>` : '';
 async function reviewList() {
   if (!META) { META = []; for (const n of Object.keys(REVIEW).sort((a, b) => a - b)) { try { const g = await decrypt(n, REVIEW[n]); META.push({n, t: g.t, style: g.style, lv: g.lv, nb: g.ch.split('|').length}); } catch (e) {} } }
   const sty = [...new Set(META.map(m => m.style))].sort(), f = ST('rf', {s: '', l: 0});
-  const rows = META.filter(m => (!f.s || m.style === f.s) && (!f.l || m.lv === f.l));
+  const rows = META.filter(m => (!f.s || m.style === f.s) && (!f.l || m.lv === f.l)); REVLIST = rows.map(m => +m.n);
   $('view').innerHTML = `<h2>All grooves</h2><p class="muted">Review copy: every groove of the book, without scanning (${META.length}).</p>${youLine()}
     <div class="flt"><select id="fs"><option value="">All styles</option>${sty.map(x => `<option ${x === f.s ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
     <select id="fl"><option value="0">All levels</option>${[1, 2, 3, 4].map(l => `<option value="${l}" ${l === f.l ? 'selected' : ''}>${'★'.repeat(l)}</option>`).join('')}</select></div>
@@ -68,14 +69,14 @@ function show(g) {
   if (!REV) history.replaceState(null, '', '#' + g.n + '.' + LIB[g.n].k);
   const o = LIB[g.n], nb = g.ch.split('|').length;
   $('view').innerHTML = `<button class="btn ghost back" id="back">‹ ${REV ? 'All grooves' : 'Your grooves'}</button>
-    <div class="chtitle"><small>Groove ${g.n} · ${esc(g.style)} · ${nb} bar${nb > 1 ? 's' : ''} · Key of ${esc(g.key.replace('b', '♭').replace('#', '♯'))}</small><h2>${esc(g.t)}</h2></div>
+    <div class="chtitle"><small>Groove ${g.n} · ${esc(g.style)} · ${nb} bar${nb > 1 ? 's' : ''} · Key of <span style="text-transform:none">${esc(g.key.replace(/^([A-G])b/, '$1♭').replace(/^([A-G])#/, '$1♯'))}</span></small><h2>${esc(g.t)}</h2></div>
     <div class="lvline">${stars(g.lv)} <span>${LVN[g.lv]}</span><button id="fav" class="fav" aria-pressed="${!!o.fav}" aria-label="Favorite">♥</button></div>
     ${LOCK && !REV ? `<div class="you">Your part: <b>${INSTN[ME]}</b><button id="chg" class="ghostb">Change</button></div>` : `<div class="views" role="group" aria-label="Part">${PARTS.map(([k, l]) => `<button data-p="${k}" aria-pressed="${k === ME}">${l}</button>`).join('')}</div>`}
     <div id="player"><div class="scorewrap"><div class="score" id="score"></div></div>
     <div class="seekrow"><div class="qbtns"><button id="qmet" aria-pressed="${METRO}" title="Metronome" aria-label="Metronome"><svg viewBox="0 0 24 24"><path d="M9.2 2h5.6l4.6 18.5c.2.8-.4 1.5-1.2 1.5H5.8c-.8 0-1.4-.7-1.2-1.5zM10.6 4l-3.3 14h9.4l-1.2-5-3.6 3.3-1.1-1.1 4.2-3.9L13.4 4z"/></svg></button><button id="qcin" aria-pressed="${COUNTIN}" title="Count-in" aria-label="Count-in"><b>1234</b></button><button id="qfull" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button></div></div>
     <div class="transport"><div class="pbtns"><button id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path id="picon" d="${PLAYI}"/></svg></button><button id="prst" class="prst" aria-label="Back to start"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button></div>
       <div style="display:grid;gap:4px;min-width:0">${REV ? `<div class="gnav"><button id="prev" ${g.n <= 1 ? 'disabled' : ''}>‹ Previous</button><button id="next" ${!REVIEW[g.n + 1] ? 'disabled' : ''}>Next ›</button></div>` : ''}
-        <div><span class="bpm"><span id="bpm">${TEMPO}</span> <small>bpm${g.meter === '12/8' ? ' (dotted quarter) · 12/8' : g.meter !== '4/4' ? ' · ' + g.meter : ''}${g.swing ? ' · swing ' + g.swing + 'ths' : ''}</small></span></div>
+        <div><span class="bpm"><span id="bpm">${TEMPO}</span> <small>bpm${g.meter === '12/8' ? ' ♩. · 12/8' : g.meter !== '4/4' ? ' · ' + g.meter : ''}${g.swing ? ' · swing ' + g.swing + 'ths' : ''}</small></span></div>
         <input type="range" id="tempo" min="30" max="240" value="${TEMPO}" aria-label="Tempo">
         <div class="steps"><button data-f=".5">50%</button><button data-f=".75">75%</button><button data-f=".9">90%</button><button data-f="1">100%</button><button data-d="-4">−4</button><button data-d="4">+4</button></div></div></div>
     <div class="mix chs">${PARTS.map(([k, l]) => `<button data-m="${k}" aria-pressed="${!mute[k]}">${l}</button>`).join('')}</div>
@@ -86,7 +87,9 @@ function show(g) {
   document.querySelectorAll('.views button').forEach(b => b.onclick = () => { ME = b.dataset.p; SV('me', ME); for (const [k] of PARTS) mute[k] = k === ME; syncUI(); drawScore(); });
   document.querySelectorAll('.mix button').forEach(b => b.onclick = () => { const k = b.dataset.m; mute[k] = !mute[k]; syncUI(); });
   if ($('chg')) $('chg').onclick = () => picker(() => show(g));
-  if (REV) { $('prev').onclick = () => openCode(g.n - 1, REVIEW[g.n - 1]); $('next').onclick = () => openCode(g.n + 1, REVIEW[g.n + 1]); }
+  if (REV) { const L = REVLIST && REVLIST.length ? REVLIST : Object.keys(REVIEW).map(Number).sort((a, b) => a - b), i = L.indexOf(+g.n);
+    $('prev').disabled = i <= 0; $('next').disabled = i < 0 || i >= L.length - 1;
+    $('prev').onclick = () => openCode(L[i - 1], REVIEW[L[i - 1]]); $('next').onclick = () => openCode(L[i + 1], REVIEW[L[i + 1]]); }
   $('fav').onclick = () => { LIB[g.n].fav = !LIB[g.n].fav; SV('lib', LIB); $('fav').setAttribute('aria-pressed', LIB[g.n].fav); toast(LIB[g.n].fav ? 'Added to favorites' : 'Removed from favorites'); };
   $('play').onclick = () => playing ? stop() : play();
   $('prst').onclick = () => { const was = playing; stop(); if (was) play(); };
@@ -112,7 +115,7 @@ function drawScore() {
   const box = $('score'); if (!box || !G) return;
   const wide = innerWidth >= 760, nb = G.ch.split('|').length, per = wide ? Math.min(4, nb) : Math.min(2, nb);
   SW = wide ? 700 : document.body.classList.contains('focus') && innerWidth < innerHeight ? 320 : 380;   // pantalla completa en vertical: más grande
-  if (ME === 'dr') buildDrums(per);
+  if (ME === 'dr') buildDrums(wide ? per : 1);
   else {
     const P = pat(ME); P.per = per;
     SYS = (ME === 'bs' ? PIANO.systemsBass : ME === 'gt' ? PIANO.systemsGtr : PIANO.systems)(P, Object.assign({W: SW, sp: wide ? 5.4 : 5.2, tr: 0, per, forcePer: per}, ME !== 'bs' ? {big: true} : {}));
@@ -123,9 +126,9 @@ function drawScore() {
   requestAnimationFrame(() => { if (box.scrollHeight > box.clientHeight + 4 || (landscape() && box.scrollHeight > innerHeight - 16)) pageFrom(playing && CURSYS >= 0 ? CURSYS : 0); });
 }
 function buildDrums(per) {
-  const D = G.dr, M = G.meter === '12/8' ? 24 : 16, nb = G.ch.split('|').length, sp = 5.4;
+  const D = G.dr, M = {'12/8': 24, '3/4': 12, '6/8': 12}[G.meter] || 16, nb = G.ch.split('|').length, sp = 5.4;
   const bars = []; for (let b = 0; b < nb; b++) { const r = {}; for (const k in D) { let v = D[k].slice(b * M, (b + 1) * M); if (M === 24) v = v.split('').filter((c, i) => i % 2 === 0).join(''); r[k] = v; } bars.push(r); }
-  SYS = []; const meter = M === 24 ? '12/8' : '4/4';
+  SYS = []; const meter = G.meter === '12/8' ? '12/8' : (G.meter || '4/4');
   for (let b0 = 0; b0 < nb; b0 += per) {
     let x = 0, row = '', H = 0; const slotX = {};
     for (let b = b0; b < Math.min(nb, b0 + per); b++) {
@@ -148,7 +151,7 @@ function pageFrom(k) {
   const box = $('score'); if (!box) return; const svg0 = box.querySelector('svg'); box.style.alignContent = 'start';
   if (!PAGEH) { PAGEH = landscape() || document.body.classList.contains('focus') ? Math.min(box.clientHeight, innerHeight - 16) : box.clientHeight; box.style.height = PAGEH + 'px'; }   // el recuadro no cambia de alto al pasar de página; en horizontal, nunca más alto que la pantalla
   const room = PAGEH - 8, wpx = (svg0 ? svg0.parentElement.clientWidth : box.clientWidth) - 16, sc = wpx / (SW + 8);
-  let z = k, h = 0; while (z < SYS.length && (z === k || h + (SYS[z].H + 6) * sc <= room)) { h += (SYS[z].H + 6) * sc; z++; }
+  let z = k, h = 0; while (z < SYS.length && (z === k || h + (SYS[z].H + 6) * sc <= room / 0.85)) { h += (SYS[z].H + 6) * sc; z++; }
   PAGE = [k, z]; showSystems(k, z);
   const svg = box.querySelector('svg'), hh = h - 6 * sc;
   if (svg && hh > room) { svg.style.width = Math.max(50, room / hh * 100).toFixed(1) + '%'; svg.style.margin = '0 auto'; }
@@ -195,15 +198,17 @@ function buildFbar() {
 }
 function syncFbar() { const b = document.querySelector('body > .fbar .fplay'); if (b) b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${playing ? PAUSEI : PLAYI}"/></svg>`; }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('focus')) setFocus(false); });
-const landscape = () => innerWidth > innerHeight && innerHeight < 620;
+const landscape = () => matchMedia('(orientation:landscape) and (max-height:560px)').matches;
 
 // ---------------- audio (mismo motor de sonido que los Groove Players)
 let ctx = null, master = null, REVIN = null, bufs = {}, INST = {}, loaded = false, playing = false, timer = null, nextT = 0, cin = 0, POS = 0, visQ = [], openHat = null, WL = null;
-const live = [], byKey = new Map(), rr = {};
+const live = [], byKey = new Map(), rr = {}, dlive = [];
 function b64buf(b) { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; }
 function onset(buf) { const x = buf.getChannelData(0); for (let i = 0; i < x.length; i++) if (Math.abs(x[i]) > 0.02) return Math.max(0, i / buf.sampleRate - 0.002); return 0; }
 async function initAudio() {
-  if (ctx) return; try { ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'playback'}); } catch (e) { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+  if (ctx) return; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  try { ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'playback'}); } catch (e) { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+  try { ctx.resume(); } catch (e) {}   // iOS: dentro del toque
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 12; comp.attack.value = 0.003; comp.release.value = 0.2; comp.connect(ctx.destination);
   master = ctx.createGain(); master.gain.value = 0.42; master.connect(comp);
   const conv = ctx.createConvolver(), len = Math.floor(ctx.sampleRate * 0.9), ir = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -219,7 +224,7 @@ const GN = {hh: 3.4, hhA: 2.2, hho: 3.0, hhp: 2.4, ride: 3.6, crash: .85, snare:
 function hit(name, t, gain) {
   let key = name; if (NV[name]) { rr[name] = ((rr[name] || 0) + 1) % NV[name]; key = name + '_' + rr[name]; } else if (!name.startsWith('click')) key = name + '_0';
   const B = bufs[key]; if (!B) return null; const s = ctx.createBufferSource(); s.buffer = B.b; const g = ctx.createGain(); g.gain.value = gain;
-  s.connect(g).connect(master); s.start(t, B.o); return {s, g};
+  s.connect(g).connect(master); s.start(t, B.o); const v = {s, g}; dlive.push(v); if (dlive.length > 64) dlive.shift(); return v;
 }
 const play1 = (n, t, v = 1) => hit(n, t, 1.2 * (GN[n] || 1) * v);
 function strike(k, c, t) {
@@ -241,10 +246,11 @@ function note(inst, m, t, dur, lv, from) {
   if (prev && prev.end > t) { prev.g.gain.cancelScheduledValues(t); prev.g.gain.setTargetAtTime(0, t, 0.015); try { prev.src.stop(t + 0.12); } catch (e) {} }
   const v = {src, g, end: end + rel * 6}; byKey.set(key, v); live.push(v);
   while (live.length && live[0].end < t) live.shift();
-  if (live.length > 48) { const o = live.shift(); o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, 0.02); try { o.src.stop(t + 0.15); } catch (e) {} }
+  if (live.length > 96) { const o = live.shift(); o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, 0.02); try { o.src.stop(t + 0.15); } catch (e) {} }
 }
 let X = null;   // partes expandidas
 const GTV = 1.9;   // volumen de la guitarra en la mezcla de banda
+const TONEV = {clean: 1.3, drive: 2.0, dist: 1.1, steel: 1, nylon: 1.7, jazz: 2.4};   // medido por la revisión (RMS por parte)
 function prep() {
   X = {gt: PIANO.expand(G.gt), kb: PIANO.expand(G.kb), bs: PIANO.expand(G.bs)};
   X.M = X.gt.M; X.n = X.gt.n; X.nb = X.gt.nb;
@@ -253,13 +259,14 @@ function prep() {
 const accOf = a => (a === '>' || a === 'a' || a === '^') ? 1.3 : 1;
 function schedule() {
   const M = X.M, bn = X.n, total = bn * X.nb, s = 60 / TEMPO / M.beat;
+  if (cin <= 0 && nextT < ctx.currentTime - .05) { const k = Math.ceil((ctx.currentTime - nextT) / s); POS = (POS + k) % total; nextT += k * s; visQ = []; }   // tras un parón (pantalla, pestaña) no se amontonan las notas
   while (nextT < ctx.currentTime + 0.2) {
     if (cin > 0) { play1('sticks', nextT, cin === bn / M.beat ? 1 : .8); cin--; nextT += M.beat * s; continue; }
     const i = POS, sw = M.beat === 4 ? (G.swing || 0) : 0, t = nextT + (sw === 8 ? [0, .333, .667, .333][i % 4] : sw === 16 ? (i % 2 ? .333 : 0) : 0) * s;
     if (!mute.gt) for (const nt of X.gt.hands.gt || []) if (nt.s === i) {
       const tone = 'g' + (G.tone || 'clean'); let dur = (nt.d + (nt.wrap || 0)) * s * (nt.d <= 2 ? 0.85 : 0.97);
       if (nt.art === 's' || nt.art === 'a') dur = Math.min(dur, s * 1.2);
-      const ghost = nt.art === 'x', palm = nt.art === 'm' || nt.pm, PMD = tone !== 'gclean' && !!INST[tone], lv = .5 / Math.sqrt(Math.max(1, nt.ps.length) * 0.6) * (nt.v / 0.85) * accOf(nt.art) * (ghost ? .5 : 1) * GTV;   // 30/11: guitarra más alta (en banda se perdía)
+      const ghost = nt.art === 'x', palm = nt.art === 'm' || nt.pm, PMD = tone !== 'gclean' && !!INST[tone], lv = .5 / Math.sqrt(Math.max(1, nt.ps.length) * 0.6) * (nt.v / 0.85) * accOf(nt.art) * (ghost ? .5 : 1) * GTV * (TONEV[G.tone] || 1);   // 30/11: guitarra más alta (en banda se perdía)
       const order = nt.ps.map((p, k) => k); if (nt.art === 'U') order.reverse();
       const gap = nt.ps.length > 1 ? (nt.art === 'D' || nt.art === 'U' ? .011 : .006) : 0;
       order.forEach((k, j) => { const m = nt.ps[k].m, tt = t + j * gap;
@@ -293,7 +300,7 @@ function draw() {
   requestAnimationFrame(draw);
 }
 async function play() {
-  if (!G) return; await initAudio(); if (ctx.state === 'suspended') await ctx.resume(); if (!loaded) return;
+  if (!G || playing) return; const want = G; if ($('play')) $('play').classList.add('busy'); await initAudio(); if (ctx.state === 'suspended') await ctx.resume(); if ($('play')) $('play').classList.remove('busy'); if (!loaded || G !== want || playing) return;
   prep(); playing = true; visQ = []; POS = 0; cin = COUNTIN ? X.n / X.M.beat : 0; nextT = ctx.currentTime + 0.08; timer = setInterval(schedule, 25); schedule();
   if (landscape() && $('score')) $('score').scrollIntoView({behavior: 'smooth', block: 'start'}); syncRail();
   $('picon').setAttribute('d', PAUSEI); $('play').setAttribute('aria-label', 'Stop'); requestAnimationFrame(draw);
@@ -302,6 +309,7 @@ async function play() {
 function stop() {
   if (!playing) return; playing = false; clearInterval(timer);
   for (const v of live) { try { v.g.gain.cancelScheduledValues(ctx.currentTime); v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.02); v.src.stop(ctx.currentTime + 0.1); } catch (e) {} } live.length = 0;
+  for (const v of dlive) { try { v.g.gain.cancelScheduledValues(ctx.currentTime); v.g.gain.setTargetAtTime(0, ctx.currentTime, .015); v.s.stop(ctx.currentTime + .08); } catch (e) {} } dlive.length = 0; openHat = null;
   if ($('picon')) { $('picon').setAttribute('d', PLAYI); $('play').setAttribute('aria-label', 'Play'); }
   document.querySelectorAll('.ph').forEach(r => r.setAttribute('visibility', 'hidden')); CURSYS = -1; if (PAGE) pageFrom(0);
   syncRail(); if (WL) { WL.release(); WL = null; }
@@ -329,6 +337,8 @@ $('scan').onclick = scan; $('scanx').onclick = closeScan;
 let RSZ = null; addEventListener('resize', () => { clearTimeout(RSZ); RSZ = setTimeout(() => { if (!G) return; drawScore(); if (landscape()) requestAnimationFrame(() => requestAnimationFrame(() => { const b = $('score'); if (b) b.scrollIntoView({block: 'start'}); })); }, 250); });
 function meCode(k) { setMe(k, true); history.replaceState(null, '', location.pathname); toast('You are the ' + {gt: 'guitarist', kb: 'keyboard player', bs: 'bass player', dr: 'drummer'}[k] + '. Now scan any groove.'); if (G) show(G); else home(); }
 addEventListener('hashchange', () => { const me = parseMe(location.hash); if (me) return meCode(me); const c = parseCode(location.hash); if (c && (!G || String(G.n) !== c[0])) openCode(c[0], c[1]); });
-if (REV) { if (!ME) setMe('gt', false); else LOCK = false; home(); }
+if (REV) { document.body.classList.add('rev'); if (!ME) setMe('gt', false); else LOCK = false; home(); }
 else { const me = parseMe(location.hash), c = parseCode(location.hash); if (me) meCode(me); else if (c) openCode(c[0], c[1]); else home(); }
 if (!REV && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+document.addEventListener('visibilitychange', async () => { try { if (document.visibilityState === 'visible' && playing && !WL && 'wakeLock' in navigator) { WL = await navigator.wakeLock.request('screen'); WL.addEventListener('release', () => WL = null); } } catch (e) {} });

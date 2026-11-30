@@ -349,18 +349,30 @@ body.focus main>*:not(#view){display:none!important}
 @media (orientation:landscape) and (max-height:560px) and (min-width:560px){body.hasrail .score{max-height:calc(100vh - 16px)!important;max-height:calc(100svh - 16px)!important}}
 
 body.focus #qfull{display:none}
+
+[hidden]{display:none!important}
+.toast{z-index:400!important;top:calc(12px + env(safe-area-inset-top,0px))!important;bottom:auto!important}
+body.focus:not(.v-nt):not(.v-tab):not(.v-neck) .score{max-height:calc(100svh - 150px)!important}
+.qbtns button{min-width:44px!important;min-height:44px!important}
+.you .ghostb{min-height:44px;padding:8px 16px}
+.syncrow button{min-width:44px!important;min-height:44px!important}
+.rail button{min-height:40px!important}.rail .rmix button{min-height:36px!important}
+.st .off{color:#6d6658!important}
+@media (orientation:landscape) and (max-height:560px){body.rev .views{display:grid!important}}
+#play.busy{opacity:.6;animation:bgpulse 1s ease-in-out infinite}@keyframes bgpulse{50%{opacity:.35}}
+.pk .pkx{min-height:44px;background:transparent;border:0;color:var(--muted);font:600 15px var(--body)}
 </style></head><body>
 <main>
   <div class="top"><div class="brandrow"><div class="logo" role="img" aria-label="Dibidup Music"></div><div class="brand"><small>Dibidup Music · Rehearsal Grooves</small>Band Player</div></div><button class="btn" id="scan"><svg viewBox="0 0 24 24"><path d="M4 4h5v2H6v3H4V4zm11 0h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 3v-3h2v5h-5v-2h3zM8 8h3v3H8V8zm5 0h3v3h-3V8zm-5 5h3v3H8v-3zm5 0h3v3h-3v-3z"/></svg>Scan a code</button></div>
   <section class="card" id="view"></section>
   <p class="note">Each player scans their instrument code once, then any groove code opens on their own part. Turn on any instrument you are missing in the mixer.</p>
-  <p class="note">Sounds: FreePats Electric Guitar FSBS clean and Discord SFZ GM Bank Martin HD28 (CC0); FluidR3 guitars by Frank Wen and MuseScore General (MIT); Black And Blue Basses and Virtuosity Drums (CC0). Music font: Bravura (SIL OFL).</p>
+  <p class="note">Sounds: FreePats Electric Guitar FSBS clean and Discord SFZ GM Bank Martin HD28 (CC0); FluidR3 guitars by Frank Wen (MIT); Salamander Grand Piano by Alexander Holm and Wurlitzer EP200 by Greg Sullivan (CC BY 3.0); organ, clavinet and toms from MuseScore General (MIT); Black And Blue Basses and Virtuosity Drums (CC0). Music font: Bravura (SIL OFL).</p>
   <div class="foot"><div class="logo" aria-hidden="true"></div><span>© Dibidup Music</span></div>
 </main>
 <div id="scanner" hidden><video id="cam" playsinline muted></video><p>Point the camera at a groove code</p><button class="btn" id="scanx">Close</button></div>
 <div class="toast" id="toast" hidden></div>
 <div id="pick" hidden><div class="pk"><h3>What do you play?</h3><p>The app will open every groove on your part. You can change it at any time.</p>
-<button data-i="gt">Guitar</button><button data-i="kb">Keys</button><button data-i="bs">Bass</button><button data-i="dr">Drums</button></div></div>
+<button data-i="gt">Guitar</button><button data-i="kb">Keys</button><button data-i="bs">Bass</button><button data-i="dr">Drums</button><button class="pkx" id="pickx">Cancel</button></div></div>
 <script src="pianoeng.js"></script><script src="drumnote.js"></script><script src="jsqr.js"></script>
 <script src="drums.js"></script><script src="insts.js"></script><script src="insts_gtr.js"></script><script src="insts_gtr2.js"></script><script src="extra.js"></script><script src="grooves.js"></script>
 <script src="band.js"></script>
