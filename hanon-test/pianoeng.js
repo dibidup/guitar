@@ -564,6 +564,8 @@ function layout(P, o) {
   { const N = nbs * n, Le = new Array(N).fill(0), Re = new Array(N).fill(0), occ = new Array(N).fill(false);
     for (const S of staffs) for (const bar of S.bars.slice(b0, b1)) for (const f of bar) { const e = figExt(f, sp, hw, n); if (!e) continue; const c = f.s - b0 * n;
       occ[c] = true; Le[c] = Math.max(Le[c], e[0]); Re[c] = Math.max(Re[c], e[1]); }
+    const room = (bk, w) => { const c0 = (bk - b0) * n; if (bk <= b0 || bk >= b1) return; for (let c = c0 - 1; c >= 0; c--) if (occ[c]) { Re[c] += w; break; } };   // Hanon: sitio para la repetición y la doble barra
+    if (P.repend != null) room(P.repend, sp * 2.4); for (const k of P.dbl || []) room(k, sp * 0.9);
     const chs = P.hidech ? [] : X.cs.filter(c => inSys(Math.max(0, c.s))).map(c => [Math.max(0, c.s) - b0 * n, chordW(c.sym, o.big ? sp * 3.1 : sp * 2.3) - sp * 0.2]);
     const Sp = spaceCols({N, n, sp, U: usable, pad, barGap, L: Le, R: Re, occ, chords: chs});
     for (let i = 0; i < nb * n; i++) { const b = Math.floor(i / n) - b0; slotX.push(x + pad + (i - b0 * n) * slotw + b * barGap); }
@@ -575,7 +577,7 @@ function layout(P, o) {
   const LBL = P.lbl || null, chordH = (P.hidech ? sp * 1.2 : sp * (o.big ? 4.2 : 3.2)) + (LBL && Object.keys(LBL).some(b => +b >= b0 && +b < b1) ? sp * 2.8 : 0);   // rótulos por compás (p. ej. «Harmonic minor»)
   const botPad = sp * 1.2 + Math.max(0, -B.lo) * sp / 2;
   const yB = botPad;                                                  // y de la línea inferior del pentagrama de fa
-  const gap = P.xstaff ? Math.max(sp * 6.4, Math.max(Math.max(0, B.hi - 8), Math.max(0, -T.lo)) * sp / 2 + sp * 2.2) : Math.max(sp * 6.4, (Math.max(0, B.hi - 8) + Math.max(0, -T.lo)) * sp / 2 + sp * (X.dyn.marks.length ? 3.9 : 2.5));   // con dinámicas: sitio para ellas entre los pentagramas
+  const gap = P.xstaff ? sp * (P.xgap || 8) : Math.max(sp * 6.4, (Math.max(0, B.hi - 8) + Math.max(0, -T.lo)) * sp / 2 + sp * (X.dyn.marks.length ? 3.9 : 2.5));   // con dinámicas: sitio para ellas entre los pentagramas
   const yT = yB + 8 * sp / 2 + gap;
   const topPad = Math.max(0, T.hi - 8) * sp / 2 + chordH;
   const H = yT + 4 * sp + topPad;
@@ -691,7 +693,7 @@ function layout(P, o) {
         g.forEach((q, i) => {
           if (!SXf(q.d)) return;
           const nxt = g[i + 1], prv = g[i - 1];
-          if (nxt && SXf(nxt.d) && nxt.s === q.s + q.d) beam(q.sx - 0.375, nxt.sx + 0.375, 1);
+          if (nxt && SXf(nxt.d) && nxt.s === q.s + q.d && !(P.xstaff && Math.floor(q.s / M.beat) !== Math.floor(nxt.s / M.beat))) beam(q.sx - 0.375, nxt.sx + 0.375, 1);
           else if (!(prv && SXf(prv.d) && prv.s + prv.d === q.s)) { const Lh = sp * 1.1; if (prv) beam(q.sx - Lh, q.sx + 0.375, 1); else beam(q.sx - 0.375, q.sx + Lh, 1); }
         });
       }
@@ -699,7 +701,9 @@ function layout(P, o) {
   }
   for (const xg of XG) { const xs = xg.fs.map(z => z[1].sx).filter(v => v != null); if (!xs.length) continue;
     const yb = xgY(xg), th = sp * 0.5, xa = Math.min(...xs) - 0.375, xb = Math.max(...xs) + 0.375;
-    for (const k of [0, 1]) { const y1 = yb + (xg.h === 'rh' ? -1 : 1) * k * sp * 0.75; PO([[xa, y1 - th / 2], [xb, y1 - th / 2], [xb, y1 + th / 2], [xa, y1 + th / 2]]); } }
+    const bx_ = (x1, x2, k) => { const y1 = yb + (xg.h === 'rh' ? -1 : 1) * k * sp * 0.75; PO([[x1, y1 - th / 2], [x2, y1 - th / 2], [x2, y1 + th / 2], [x1, y1 + th / 2]]); };
+    bx_(xa, xb, 0); const fz_ = xg.fs.map(z => z[1]).filter(f => f.sx != null).sort((a, b) => a.s - b.s);
+    for (const half of [0, 1]) { const hs = fz_.filter(f => Math.floor((f.s % n) / M.beat) === half); if (hs.length > 1) bx_(hs[0].sx - 0.375, hs[hs.length - 1].sx + 0.375, 1); } }
   // cifrado
   const yC = Y(T, Math.max(10, T.hi + 1)) + sp * 0.9;
   if (!P.hidech) for (const c of X.cs) if (inSys(Math.max(0, c.s))) items.push(['ch', slotX[Math.max(0, c.s)] - sp * 0.2, yC, c.sym].concat(o.big ? [sp * 3.1] : []));
