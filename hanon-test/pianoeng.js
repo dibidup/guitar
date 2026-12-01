@@ -565,6 +565,7 @@ function layout(P, o) {
     for (const S of staffs) for (const bar of S.bars.slice(b0, b1)) for (const f of bar) { const e = figExt(f, sp, hw, n); if (!e) continue; const c = f.s - b0 * n;
       occ[c] = true; Le[c] = Math.max(Le[c], e[0]); Re[c] = Math.max(Re[c], e[1]); }
     const room = (bk, w) => { const c0 = (bk - b0) * n; if (bk <= b0 || bk >= b1) return; for (let c = c0 - 1; c >= 0; c--) if (occ[c]) { Re[c] += w; break; } };   // Hanon: sitio para la repetición y la doble barra
+    for (const m of P.marks || []) if (m[3] === 'left' || m[3] === 'dynL') { const c = m[0] - b0 * n; if (c >= 0 && c < N) Le[c] += m[3] === 'dynL' ? sp * 3.4 : sp * 1.0 * m[2].length + sp * 0.5; }
     if (P.repend != null) room(P.repend, sp * 2.4); for (const k of P.dbl || []) room(k, sp * 0.9);
     const chs = P.hidech ? [] : X.cs.filter(c => inSys(Math.max(0, c.s))).map(c => [Math.max(0, c.s) - b0 * n, chordW(c.sym, o.big ? sp * 3.1 : sp * 2.3) - sp * 0.2]);
     const Sp = spaceCols({N, n, sp, U: usable, pad, barGap, L: Le, R: Re, occ, chords: chs});
@@ -575,12 +576,12 @@ function layout(P, o) {
   const T = staffs[0], B = staffs[1];
   if (P.xstaff) for (const S of staffs.slice(2)) { const R = S.phys === 'T' ? T : B; R.lo = Math.min(R.lo, S.lo); R.hi = Math.max(R.hi, S.hi); }
   const LBL = P.lbl || null, chordH = (P.hidech ? sp * 1.2 : sp * (o.big ? 4.2 : 3.2)) + (LBL && Object.keys(LBL).some(b => +b >= b0 && +b < b1) ? sp * 2.8 : 0);   // rótulos por compás (p. ej. «Harmonic minor»)
-  const botPad = sp * 1.2 + Math.max(0, -B.lo) * sp / 2 + ((P.marks || []).some(m => inSys(m[0]) && m[1] === 'lh') ? sp * 2.6 : 0);
+  const botPad = sp * 1.2 + Math.max(0, -B.lo) * sp / 2 + ((P.marks || []).some(m => inSys(m[0]) && m[1] === 'lh' && !m[3]) ? sp * 2.6 : 0);
   const yB = botPad;                                                  // y de la línea inferior del pentagrama de fa
   const gap = P.xstaff ? sp * (P.xgap || 8) : Math.max(sp * 6.4, (Math.max(0, B.hi - 8) + Math.max(0, -T.lo)) * sp / 2 + sp * (X.dyn.marks.length ? 3.9 : 2.5));   // con dinámicas: sitio para ellas entre los pentagramas
   const yT = yB + 8 * sp / 2 + gap;
   const MK = (P.marks || []).filter(m => inSys(m[0]));   // dic 2026 (Hanon): indicaciones de texto del original («ascending», «(1)»…): [semicorchea, mano, texto]
-  const mkT = MK.some(m => m[1] === 'rh') ? sp * 2.6 : 0, mkB = MK.some(m => m[1] === 'lh') ? sp * 2.6 : 0;
+  const topM = m => !m[3] || m[3] === 'start' || m[3] === 'right' || m[3] === 'mm'; const mkT = MK.some(m => m[1] === 'rh' && topM(m)) ? sp * 2.6 : 0;
   const topPad = Math.max(0, T.hi - 8) * sp / 2 + chordH + mkT;
   const H = yT + 4 * sp + topPad;
   T.y0 = yT; B.y0 = yB;
@@ -600,10 +601,12 @@ function layout(P, o) {
     if (start) { L(xx, yb, xx, yt, 1.8); L(xx + sp * 0.55, yb, xx + sp * 0.55, yt, 0.6); for (const S of staffs) { DOT(xx + sp * 1.05, Y(S, 3), sp * 0.2); DOT(xx + sp * 1.05, Y(S, 5), sp * 0.2); } }
     else { L(xx - 0.9, yb, xx - 0.9, yt, 1.8); L(xx - sp * 0.65, yb, xx - sp * 0.65, yt, 0.6); for (const S of staffs) { DOT(xx - sp * 1.15, Y(S, 3), sp * 0.2); DOT(xx - sp * 1.15, Y(S, 5), sp * 0.2); } } };
   if (first && !P.norep) rep(xRep, true);
-  if (last && !P.norep) rep(W, false); else if (last) { for (const S of staffs) { L(W - sp * 0.7, Y(S, 0), W - sp * 0.7, Y(S, 8), 0.6); L(W - 0.9, Y(S, 0), W - 0.9, Y(S, 8), 1.8); } } else for (const S of staffs) L(W - 0.4, Y(S, 0), W - 0.4, Y(S, 8), 0.8);
-  for (const bx of Object.values(barX)) for (const S of staffs) L(bx, Y(S, 0), bx, Y(S, 8), 0.8);
+  if (last && !P.norep) rep(W, false); else if (last) { if (P.xstaff) { L(W - sp * 0.7, Y(B, 0), W - sp * 0.7, Y(T, 8), 0.6); L(W - 0.9, Y(B, 0), W - 0.9, Y(T, 8), 1.8); } else for (const S of staffs) { L(W - sp * 0.7, Y(S, 0), W - sp * 0.7, Y(S, 8), 0.6); L(W - 0.9, Y(S, 0), W - 0.9, Y(S, 8), 1.8); } } else if (P.xstaff) L(W - 0.4, Y(B, 0), W - 0.4, Y(T, 8), 0.8); else for (const S of staffs) L(W - 0.4, Y(S, 0), W - 0.4, Y(S, 8), 0.8);
+  const SS_ = P.xstaff ? [{y0: B.y0, x: 1}] : staffs;   // Hanon: barras de compás que atraviesan los dos pentagramas, como en Schirmer
+  const bl_ = (x_, w_) => P.xstaff ? L(x_, Y(B, 0), x_, Y(T, 8), w_) : staffs.forEach(S => L(x_, Y(S, 0), x_, Y(S, 8), w_));
+  for (const bx of Object.values(barX)) bl_(bx, 0.8);
   if (P.repend != null && barX[P.repend] != null) rep(barX[P.repend], false);
-  for (const k of P.dbl || []) if (barX[k] != null) for (const S of [T, B]) L(barX[k] - sp * 0.45, Y(S, 0), barX[k] - sp * 0.45, Y(S, 8), 0.8);   // doble barra al dar la vuelta   // dic 2026 (Hanon): repetición antes del compás final
+  for (const k of P.dbl || []) if (barX[k] != null) L(barX[k] - sp * 0.45, Y(B, 0), barX[k] - sp * 0.45, Y(T, 8), 0.8);   // doble barra al dar la vuelta   // dic 2026 (Hanon): repetición antes del compás final
   // notas
   for (const S of staffs) {
     const ledgers = (xh, pos, w) => { for (let p = -2; p >= pos; p -= 2) L(xh - sp * 0.4, Y(S, p), xh + w + sp * 0.4, Y(S, p), 0.6);
@@ -706,8 +709,17 @@ function layout(P, o) {
     const bx_ = (x1, x2, k) => { const y1 = yb + (xg.h === 'rh' ? -1 : 1) * k * sp * 0.75; PO([[x1, y1 - th / 2], [x2, y1 - th / 2], [x2, y1 + th / 2], [x1, y1 + th / 2]]); };
     bx_(xa, xb, 0); const fz_ = xg.fs.map(z => z[1]).filter(f => f.sx != null).sort((a, b) => a.s - b.s);
     for (const half of [0, 1]) { const hs = fz_.filter(f => Math.floor((f.s % n) / M.beat) === half); if (hs.length > 1) bx_(hs[0].sx - 0.375, hs[hs.length - 1].sx + 0.375, 1); } }
-  for (const [ms, mh, mt] of MK) { const xm = slotX[ms] - sp * 0.6;
-    if (mh === 'rh') items.push(['ti', xm, Y(T, Math.max(10, T.hi)) + sp * 0.6, mt, sp * 2.0]); else items.push(['ti', xm, Y(B, Math.min(-2, B.lo)) - sp * 1.6, mt, sp * 2.0]); }
+  const noteAt = (s0, h) => { for (const S of staffs) if (S.hand === h) for (const bar of S.bars) for (const f of bar) if (f.k === 'n' && f.s === s0) return [S, f]; return null; };
+  const yTop = Y(T, Math.max(10, T.hi)) + sp * 0.6;
+  for (const [ms, mh, mt, mode] of MK) { const xm = slotX[ms] - sp * 0.6, na = noteAt(ms, mh);
+    if (mode === 'left' && na) items.push(['ti', slotX[ms] - sp * 1.0 * mt.length - sp * 0.4, Y(na[0], na[1].pos[0]) - sp * 0.7, mt, sp * 2.0]);
+    else if (mode === 'dynL' && na) { let xx = slotX[ms] - sp * 3.3; const yy = Y(na[0], na[1].pos[0]) - sp * 0.4; for (const ch of mt) { G(xx, yy, {p: 0xE520, m: 0xE521, f: 0xE522}[ch], sp * 3.6); xx += sp * (ch === 'm' ? 1.75 : 1.2); } }
+    else if (mode === 'under' && na) { const ps_ = noteAt(ms + 1, mh) ? [na, noteAt(ms + 1, mh), noteAt(ms + 2, mh)].filter(Boolean).map(z => Y(z[0], Math.min(...z[1].pos))) : [Y(na[0], na[1].pos[0])]; items.push(['ti', slotX[ms] - sp * 0.3, Y(na[0], na[1].pos[0]) - sp * 1.45, mt, sp * 1.8, 'rot']); }   // en diagonal bajo las notas, como en Schirmer
+    else if (mode === 'start') items.push(['ti', x0 + sp * 3.2, yTop, mt, sp * 1.8, 'r']);
+    else if (mode === 'mm') items.push(['mm', x0 + sp * 3.2, yTop, mt, sp * 1.8]);
+    else if (mode === 'right') items.push(['tR', W - sp * 0.2, yTop, mt, sp * 1.9]);
+    else if (mode === 'down') items.push(['ti', xm, yTop - sp * 0.3, mt, sp * 1.8, 'rotd']);
+    else if (mh === 'rh') items.push(['ti', xm, yTop, mt, sp * 2.0]); else items.push(['ti', xm, Y(B, Math.min(-2, B.lo)) - sp * 1.6, mt, sp * 2.0]); }
   // cifrado
   const yC = Y(T, Math.max(10, T.hi + 1)) + sp * 0.9;
   if (!P.hidech) for (const c of X.cs) if (inSys(Math.max(0, c.s))) items.push(['ch', slotX[Math.max(0, c.s)] - sp * 0.2, yC, c.sym].concat(o.big ? [sp * 3.1] : []));
