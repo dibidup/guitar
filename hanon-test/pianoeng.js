@@ -486,6 +486,9 @@ function layout(P, o) {
     staffs = [{hand: 'rh', clef: 'treble', phys: 'T', force: 'up', sel: 'T'}, {hand: 'lh', clef: 'bass', phys: 'B', force: 'down', sel: 'B'},
               {hand: 'lh', clef: 'treble', phys: 'T', force: 'down', sel: 'T'}, {hand: 'rh', clef: 'bass', phys: 'B', force: 'up', sel: 'B'}];
     staffs.forEach(S => S.filt = q => A[S.hand].get(q) === S.sel);
+    // como en Schirmer: plicas forzadas (derecha arriba, izquierda abajo) solo cuando las dos manos comparten pentagrama en ese compás; si no, la regla normal
+    const occ = {}; for (const h of ['rh', 'lh']) for (const q of X.hands[h] || []) { const k = A[h].get(q) + Math.floor(q.s / n); (occ[k] = occ[k] || new Set()).add(h); }
+    staffs.forEach(S => S.shared = s0 => (occ[S.phys + Math.floor(s0 / n)] || new Set()).size > 1);
   }
   const keyAcc = {}; (ks > 0 ? ORD_S.slice(0, ks) : ORD_F.slice(0, -ks)).split('').forEach(l => keyAcc[l] = ks > 0 ? 1 : -1);
   const ext = {};
@@ -510,11 +513,11 @@ function layout(P, o) {
   for (const S of staffs) {
     for (const bar of S.bars) {
       let grp = [];
-      const flush = () => { if (grp.length) { const all = grp.flatMap(f => f.pos); const up = S.force ? S.force === 'up' : (Math.max(...all) - 4) < (4 - Math.min(...all)) || (Math.max(...all) - 4) === (4 - Math.min(...all)) && S.clef === 'treble' && false ? true : (Math.max(...all) - 4) <= (4 - Math.min(...all));
+      const flush = () => { if (grp.length) { const all = grp.flatMap(f => f.pos); const up = (S.force && S.shared && S.shared(grp[0].s)) ? S.force === 'up' : S.force ? (() => { const bi = Math.floor(grp[0].s / n), ps = S.bars[bi].filter(f => f.k === 'n').flatMap(f => f.pos); const av = ps.reduce((u, v) => u + v, 0) / ps.length; return S.hand === 'rh' ? av < 4.5 : av < 2.5; })() : (Math.max(...all) - 4) < (4 - Math.min(...all)) || (Math.max(...all) - 4) === (4 - Math.min(...all)) && S.clef === 'treble' && false ? true : (Math.max(...all) - 4) <= (4 - Math.min(...all));
         grp.forEach(f => { f.up = up; f.grp = grp.length > 1 ? grp : null; }); } grp = []; };
       let beat = -1;
       for (const f of bar) {
-        const b = BIX(M, f.s % n);
+        const b = P.xstaff ? 0 : BIX(M, f.s % n);   // Hanon: una barra por compás, como en Schirmer
         const beamable = f.k === 'n' && BMf(f.d);
         if (f.k === 'r' && BMf(f.d) && b === beat) continue;      // silencio corto dentro del pulso: la barra pasa por encima
         if (!beamable || b !== beat) flush();
