@@ -575,11 +575,13 @@ function layout(P, o) {
   const T = staffs[0], B = staffs[1];
   if (P.xstaff) for (const S of staffs.slice(2)) { const R = S.phys === 'T' ? T : B; R.lo = Math.min(R.lo, S.lo); R.hi = Math.max(R.hi, S.hi); }
   const LBL = P.lbl || null, chordH = (P.hidech ? sp * 1.2 : sp * (o.big ? 4.2 : 3.2)) + (LBL && Object.keys(LBL).some(b => +b >= b0 && +b < b1) ? sp * 2.8 : 0);   // rótulos por compás (p. ej. «Harmonic minor»)
-  const botPad = sp * 1.2 + Math.max(0, -B.lo) * sp / 2;
+  const botPad = sp * 1.2 + Math.max(0, -B.lo) * sp / 2 + ((P.marks || []).some(m => inSys(m[0]) && m[1] === 'lh') ? sp * 2.6 : 0);
   const yB = botPad;                                                  // y de la línea inferior del pentagrama de fa
   const gap = P.xstaff ? sp * (P.xgap || 8) : Math.max(sp * 6.4, (Math.max(0, B.hi - 8) + Math.max(0, -T.lo)) * sp / 2 + sp * (X.dyn.marks.length ? 3.9 : 2.5));   // con dinámicas: sitio para ellas entre los pentagramas
   const yT = yB + 8 * sp / 2 + gap;
-  const topPad = Math.max(0, T.hi - 8) * sp / 2 + chordH;
+  const MK = (P.marks || []).filter(m => inSys(m[0]));   // dic 2026 (Hanon): indicaciones de texto del original («ascending», «(1)»…): [semicorchea, mano, texto]
+  const mkT = MK.some(m => m[1] === 'rh') ? sp * 2.6 : 0, mkB = MK.some(m => m[1] === 'lh') ? sp * 2.6 : 0;
+  const topPad = Math.max(0, T.hi - 8) * sp / 2 + chordH + mkT;
   const H = yT + 4 * sp + topPad;
   T.y0 = yT; B.y0 = yB;
   if (P.xstaff) for (const S of staffs.slice(2)) S.y0 = S.phys === 'T' ? yT : yB;
@@ -704,6 +706,8 @@ function layout(P, o) {
     const bx_ = (x1, x2, k) => { const y1 = yb + (xg.h === 'rh' ? -1 : 1) * k * sp * 0.75; PO([[x1, y1 - th / 2], [x2, y1 - th / 2], [x2, y1 + th / 2], [x1, y1 + th / 2]]); };
     bx_(xa, xb, 0); const fz_ = xg.fs.map(z => z[1]).filter(f => f.sx != null).sort((a, b) => a.s - b.s);
     for (const half of [0, 1]) { const hs = fz_.filter(f => Math.floor((f.s % n) / M.beat) === half); if (hs.length > 1) bx_(hs[0].sx - 0.375, hs[hs.length - 1].sx + 0.375, 1); } }
+  for (const [ms, mh, mt] of MK) { const xm = slotX[ms] - sp * 0.6;
+    if (mh === 'rh') items.push(['ti', xm, Y(T, Math.max(10, T.hi)) + sp * 0.6, mt, sp * 2.0]); else items.push(['ti', xm, Y(B, Math.min(-2, B.lo)) - sp * 1.6, mt, sp * 2.0]); }
   // cifrado
   const yC = Y(T, Math.max(10, T.hi + 1)) + sp * 0.9;
   if (!P.hidech) for (const c of X.cs) if (inSys(Math.max(0, c.s))) items.push(['ch', slotX[Math.max(0, c.s)] - sp * 0.2, yC, c.sym].concat(o.big ? [sp * 3.1] : []));
