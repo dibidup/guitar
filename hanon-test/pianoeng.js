@@ -497,6 +497,7 @@ function layout(P, o) {
     const notes = (X.hands[S.hand] || []).filter(q => !S.filt || S.filt(q));
     S.bars = figures(notes, nb, n, M);
     if (S.filt) S.bars = S.bars.map(bar => bar.filter(f => f.k !== 'r'));
+    if (P.norestlast && S.bars[nb - 1]) S.bars[nb - 1] = S.bars[nb - 1].filter(f => f.k !== 'r');   // Hanon: blanca final sin silencio
     let lo = 0, hi = 8;
     for (const bar of S.bars) {
       const state = {};
@@ -595,7 +596,7 @@ function layout(P, o) {
   const kpos = ks > 0 ? SHARPS : FLATS;
   for (const S of staffs) for (let i = 0; i < Math.abs(ks); i++) G(xKey + i * sp * 1.05, Y(S, kpos[i] - (S.clef === 'bass' ? 2 : 0)), ks > 0 ? 0xE262 : 0xE260);
   const digits = (v, xx, y) => { const t = String(v); const w = sp * 1.9; t.split('').forEach((d, i) => G(xx + (t.length > 1 ? 0 : sp * 0.4) + i * w - (t.length > 1 ? 0 : sp * 0.4), y, 0xE080 + +d)); };
-  if (first) for (const S of staffs) { const xx = xTime + (two ? 0 : 0); digits(M.sig[0], xx, Y(S, 6)); digits(M.sig[1], xx + (two ? sp * 0.95 : 0), Y(S, 2)); }
+  if (first) for (const S of (P.xstaff ? [T, B] : staffs)) { const xx = xTime + (two ? 0 : 0); if (P.ctime) G(xx, Y(S, 4), 0xE08A); else { digits(M.sig[0], xx, Y(S, 6)); digits(M.sig[1], xx + (two ? sp * 0.95 : 0), Y(S, 2)); } }   // Hanon: compasillo (C)
   // repetición inicial y final (sistema completo)
   const rep = (xx, start) => { const yb = Y(B, 0), yt = Y(T, 8);
     if (start) { L(xx, yb, xx, yt, 1.8); L(xx + sp * 0.55, yb, xx + sp * 0.55, yt, 0.6); for (const S of staffs) { DOT(xx + sp * 1.05, Y(S, 3), sp * 0.2); DOT(xx + sp * 1.05, Y(S, 5), sp * 0.2); } }
@@ -715,6 +716,7 @@ function layout(P, o) {
     if (mode === 'left' && na) items.push(['ti', slotX[ms] - sp * 1.0 * mt.length - sp * 0.4, Y(na[0], na[1].pos[0]) - sp * 0.7, mt, sp * 2.0]);
     else if (mode === 'dynL' && na) { let xx = slotX[ms] - sp * 3.3; const yy = Y(na[0], na[1].pos[0]) - sp * 0.4; for (const ch of mt) { G(xx, yy, {p: 0xE520, m: 0xE521, f: 0xE522}[ch], sp * 3.6); xx += sp * (ch === 'm' ? 1.75 : 1.2); } }
     else if (mode === 'under' && na) { const ps_ = noteAt(ms + 1, mh) ? [na, noteAt(ms + 1, mh), noteAt(ms + 2, mh)].filter(Boolean).map(z => Y(z[0], Math.min(...z[1].pos))) : [Y(na[0], na[1].pos[0])]; items.push(['ti', slotX[ms] - sp * 0.3, Y(na[0], na[1].pos[0]) - sp * 1.45, mt, sp * 1.8, 'rot']); }   // en diagonal bajo las notas, como en Schirmer
+    else if (mode === 'over' && na) items.push(['tc', slotX[ms] + sp * 0.6, Y(na[0], Math.max(...na[1].pos)) + sp * (na[1].fg ? 4.6 : 2.6) + (na[1].up ? sp * 3.5 : 0), mt, sp * 1.8]);
     else if (mode === 'start') items.push(['ti', x0 + sp * 3.2, yTop, mt, sp * 1.8, 'r']);
     else if (mode === 'mm') items.push(['mm', x0 + sp * 3.2, yTop, mt, sp * 1.8]);
     else if (mode === 'right') items.push(['tR', W - sp * 0.2, yTop, mt, sp * 1.9]);
