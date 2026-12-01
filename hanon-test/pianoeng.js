@@ -481,6 +481,7 @@ function layout(P, o) {
         const cs = {T: c('treble'), B: c('bass')}, oth = prev === 'T' ? 'B' : 'T';
         const fx = P.xfix && P.xfix[h] && P.xfix[h][gk];
         const st = fx || (cs[oth] + (h === 'lh' ? 45 : 2) < cs[prev] ? oth : prev); prev = st; g.forEach(q => res.set(q, st)); }
+      const xn = (P.xnote || {})[h] || {}; for (const q of X.hands[h] || []) if (xn[q.s]) res.set(q, xn[q.s]);   // nota a nota, como en el original
       return res; };
     const A = {rh: asg('rh'), lh: asg('lh')};
     staffs = [{hand: 'rh', clef: 'treble', phys: 'T', force: 'up', sel: 'T'}, {hand: 'lh', clef: 'bass', phys: 'B', force: 'down', sel: 'B'},
@@ -513,7 +514,7 @@ function layout(P, o) {
   for (const S of staffs) {
     for (const bar of S.bars) {
       let grp = [];
-      const flush = () => { if (grp.length) { const all = grp.flatMap(f => f.pos); const up = (S.force && S.shared && S.shared(grp[0].s)) ? S.force === 'up' : S.force ? (() => { const bi = Math.floor(grp[0].s / n), ps = S.bars[bi].filter(f => f.k === 'n').flatMap(f => f.pos); const av = ps.reduce((u, v) => u + v, 0) / ps.length; return S.hand === 'rh' ? av < 4.5 : av < 2.5; })() : (Math.max(...all) - 4) < (4 - Math.min(...all)) || (Math.max(...all) - 4) === (4 - Math.min(...all)) && S.clef === 'treble' && false ? true : (Math.max(...all) - 4) <= (4 - Math.min(...all));
+      const flush = () => { if (grp.length) { const all = grp.flatMap(f => f.pos); const up = (S.force && S.shared && S.shared(grp[0].s)) ? S.force === 'up' : S.force ? (() => { const bi = Math.floor(grp[0].s / n), ps = S.bars[bi].filter(f => f.k === 'n').flatMap(f => f.pos); const av = ps.reduce((u, v) => u + v, 0) / ps.length; return S.hand === 'rh' ? av < 3.5 : av < 2.5; })() : (Math.max(...all) - 4) < (4 - Math.min(...all)) || (Math.max(...all) - 4) === (4 - Math.min(...all)) && S.clef === 'treble' && false ? true : (Math.max(...all) - 4) <= (4 - Math.min(...all));
         grp.forEach(f => { f.up = up; f.grp = grp.length > 1 ? grp : null; }); } grp = []; };
       let beat = -1;
       for (const f of bar) {
@@ -538,7 +539,10 @@ function layout(P, o) {
       if (f.k === 'n' && f.art && !f.cont) { const k = (f.art === 'a' ? 6.5 : 4.6) + (f.tie || f.tieIn ? 1.8 : 0); if (f.up === false) S.hi = Math.max(S.hi, Math.max(...f.pos) + k); else S.lo = Math.min(S.lo, Math.min(...f.pos) - k); } }
     // sitio para la digitación (antes de calcular la altura del sistema)
     for (const bar of S.bars) for (const f of bar) {
-      if (f.k !== 'n' || !f.fg) continue; const nd = String(f.fg).length, top = S.hand === 'rh';
+      if (f.k !== 'n' || !f.fg) continue; const nd = String(f.fg).length;
+      // Hanon (Schirmer): con las dos manos en el mismo pentagrama, la digitación por fuera (derecha arriba, izquierda abajo); con cada mano sola, junto a la cabeza de la nota
+      const solo = P.xstaff && !(S.shared && S.shared(f.s)); const top = P.xstaff ? (solo ? f.up === false : S.hand === 'rh') : S.hand === 'rh'; f.fgTop = top;
+      if (solo) { f.fgExt = top ? Math.max(...f.pos) + 2.6 : Math.min(...f.pos) - 2.6; const fz = o.big ? 1.35 : 1; if (top) S.hi = Math.max(S.hi, f.fgExt + nd * 2.9 * fz + 1); else S.lo = Math.min(S.lo, f.fgExt - nd * 2.9 * fz - 1); continue; }
       const sy = f.sy !== undefined ? f.sy : (top ? -99 : 99);
       const artK = f.art === 'a' ? 7.6 : f.art === 's' || f.art === 't' ? 4.2 : 5.9, multi = f.pos.length > 1;   // por fuera de articulaciones y ligaduras del mismo lado
       f.fgExt = top ? Math.max(Math.max(...f.pos) + 2.5, f.up ? sy + 2 : -99, 9.5, f.art && f.up === false ? Math.max(...f.pos) + artK : -99, f.tie && (multi || f.up === false) ? Math.max(...f.pos) + 4.4 : -99)
@@ -546,6 +550,16 @@ function layout(P, o) {
       const fz = o.big ? 1.35 : 1; if (top) S.hi = Math.max(S.hi, f.fgExt + nd * 2.9 * fz + 1); else S.lo = Math.min(S.lo, f.fgExt - nd * 2.9 * fz - 1);
     }
   }
+  // dic 2026 (Hanon): compás de una mano repartido entre los dos pentagramas → una sola barra en medio, como en Schirmer
+  const XG = [];
+  if (P.xstaff) for (const h of ['rh', 'lh']) { const ss = staffs.filter(S => S.hand === h);
+    for (let bi = b0; bi < b1; bi++) { const fs = ss.flatMap(S => (S.bars[bi] || []).filter(f => f.k === 'n').map(f => [S, f]));
+      if (new Set(fs.map(z => z[0])).size < 2) continue; const xg = {fs, h};
+      for (const [S, f] of fs) { f.xg = xg; f.up = h === 'rh'; } XG.push(xg);   // como en Schirmer: derecha con la barra por encima, izquierda por debajo
+      const R_ = h === 'rh' ? staffs[0] : staffs[1], own = fs.filter(z => z[0].phys === (h === 'rh' ? 'T' : 'B')).flatMap(z => z[1].pos);
+      if (own.length) { if (h === 'rh') R_.hi = Math.max(R_.hi, Math.max(...own) + 8 + 6); else R_.lo = Math.min(R_.lo, Math.min(...own) - 8 - 6); } } }
+  const xgY = xg => { if (xg.y == null) { const ys = xg.fs.map(([S, f]) => xg.h === 'rh' ? Y(S, Math.max(...f.pos)) : Y(S, Math.min(...f.pos)));
+      xg.y = xg.h === 'rh' ? Math.max(...ys) + sp * 3.2 : Math.min(...ys) - sp * 3.2; } return xg.y; };
   // espaciado horizontal: columnas comunes a los dos pentagramas y al cifrado
   { const N = nbs * n, Le = new Array(N).fill(0), Re = new Array(N).fill(0), occ = new Array(N).fill(false);
     for (const S of staffs) for (const bar of S.bars.slice(b0, b1)) for (const f of bar) { const e = figExt(f, sp, hw, n); if (!e) continue; const c = f.s - b0 * n;
@@ -584,7 +598,8 @@ function layout(P, o) {
   if (first && !P.norep) rep(xRep, true);
   if (last && !P.norep) rep(W, false); else if (last) { for (const S of staffs) { L(W - sp * 0.7, Y(S, 0), W - sp * 0.7, Y(S, 8), 0.6); L(W - 0.9, Y(S, 0), W - 0.9, Y(S, 8), 1.8); } } else for (const S of staffs) L(W - 0.4, Y(S, 0), W - 0.4, Y(S, 8), 0.8);
   for (const bx of Object.values(barX)) for (const S of staffs) L(bx, Y(S, 0), bx, Y(S, 8), 0.8);
-  if (P.repend != null && barX[P.repend] != null) rep(barX[P.repend], false);   // dic 2026 (Hanon): repetición antes del compás final
+  if (P.repend != null && barX[P.repend] != null) rep(barX[P.repend], false);
+  for (const k of P.dbl || []) if (barX[k] != null) for (const S of [T, B]) L(barX[k] - sp * 0.45, Y(S, 0), barX[k] - sp * 0.45, Y(S, 8), 0.8);   // doble barra al dar la vuelta   // dic 2026 (Hanon): repetición antes del compás final
   // notas
   for (const S of staffs) {
     const ledgers = (xh, pos, w) => { for (let p = -2; p >= pos; p -= 2) L(xh - sp * 0.4, Y(S, p), xh + w + sp * 0.4, Y(S, p), 0.6);
@@ -619,17 +634,17 @@ function layout(P, o) {
       }
       if (kind !== 'w') {
         const sx = f.up ? xc + hw - 0.35 : xc + 0.35;
-        const yEnd = Y(S, f.sy);
+        const yEnd = f.xg ? xgY(f.xg) : Y(S, f.sy);
         const yStart = f.up ? Y(S, Math.min(...f.pos)) + sp * 0.15 : Y(S, Math.max(...f.pos)) - sp * 0.15;
         L(sx, yStart, sx, yEnd, 0.75);
         f.sx = sx;
-        if (!f.grp && (kind === 'e' || kind === 's')) G(sx - 0.3, yEnd, kind === 'e' ? (f.up ? 0xE240 : 0xE241) : (f.up ? 0xE242 : 0xE243));
+        if (!f.grp && !f.xg && (kind === 'e' || kind === 's')) G(sx - 0.3, yEnd, kind === 'e' ? (f.up ? 0xE240 : 0xE241) : (f.up ? 0xE242 : 0xE243));
       }
       // digitación: números encima (mano derecha) o debajo (mano izquierda), apilados de agudo a grave
       if (f.fg) {      // '135' = de grave a agudo: arriba se apila con el agudo encima; abajo, con el agudo junto al pentagrama
-        const top = S.hand === 'rh', ds = String(f.fg).split('');
+        const top = f.fgTop != null ? f.fgTop : S.hand === 'rh', ds = String(f.fg).split('');
         const order = top ? ds : ds.slice().reverse();
-        const fz = o.big ? 1.35 : 1; order.forEach((d, k) => items.push(['t', xc + hw * 0.5, Y(S, f.fgExt) + (top ? 1 : -1) * k * sp * 1.45 * fz - (top ? 0 : sp * 0.9 * fz), d, sp * 1.55 * fz, 1]));
+        const fz = o.big ? 1.35 : 1; if (f.xg) { const t2 = f.xg.h === 'rh'; order.forEach((d, k) => items.push(['t', xc + hw * 0.5, xgY(f.xg) + (t2 ? sp * 1.3 + k * sp * 1.45 * fz : -sp * 2.2 - k * sp * 1.45 * fz), d, sp * 1.55 * fz, 1])); } else order.forEach((d, k) => items.push(['t', xc + hw * 0.5, Y(S, f.fgExt) + (top ? 1 : -1) * k * sp * 1.45 * fz - (top ? 0 : sp * 0.9 * fz), d, sp * 1.55 * fz, 1]));
       }
       // articulaciones (por fuera, al lado contrario de la plica)
       if (f.art) {
@@ -668,7 +683,7 @@ function layout(P, o) {
     for (const bar of S.bars.slice(b0, b1)) {
       const seen = new Set();
       for (const f of bar) {
-        if (!f.grp || seen.has(f.grp)) continue; seen.add(f.grp);
+        if (!f.grp || seen.has(f.grp) || f.xg) continue; seen.add(f.grp);
         const g = f.grp, up = g[0].up, th = sp * 0.5, dir = up ? -1 : 1, yb0 = Y(S, g[0].sy);
         const beam = (xa, xb, lvl) => { const yb = yb0 + dir * lvl * sp * 0.75, y2 = yb + (up ? -th : th); PO([[xa, yb], [xb, yb], [xb, y2], [xa, y2]]); };
         const xs = g.map(q => q.sx);
@@ -682,6 +697,9 @@ function layout(P, o) {
       }
     }
   }
+  for (const xg of XG) { const xs = xg.fs.map(z => z[1].sx).filter(v => v != null); if (!xs.length) continue;
+    const yb = xgY(xg), th = sp * 0.5, xa = Math.min(...xs) - 0.375, xb = Math.max(...xs) + 0.375;
+    for (const k of [0, 1]) { const y1 = yb + (xg.h === 'rh' ? -1 : 1) * k * sp * 0.75; PO([[xa, y1 - th / 2], [xb, y1 - th / 2], [xb, y1 + th / 2], [xa, y1 + th / 2]]); } }
   // cifrado
   const yC = Y(T, Math.max(10, T.hi + 1)) + sp * 0.9;
   if (!P.hidech) for (const c of X.cs) if (inSys(Math.max(0, c.s))) items.push(['ch', slotX[Math.max(0, c.s)] - sp * 0.2, yC, c.sym].concat(o.big ? [sp * 3.1] : []));
