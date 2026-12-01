@@ -526,7 +526,8 @@ function fitTop() { const box = $('score'); if (!box || PAGE) return; box.style.
     if (svg && SYS.length && getComputedStyle(box).maxHeight !== 'none') { const sc = svg.clientWidth / (SW + 8), hMax = Math.max(...SYS.map(L => L.H)) * sc + 6, room = box.clientHeight - 6;
       if (hMax > room && room > 60) { svg.style.width = Math.max(55, room / hMax * 100).toFixed(1) + '%'; svg.style.margin = '0 auto'; } }
     if (box.scrollHeight > box.clientHeight + 2) { box.style.alignContent = 'start'; box.scrollTop = 0; } }); }
-let RSZ = null; addEventListener('resize', () => { clearTimeout(RSZ); RSZ = setTimeout(() => { if ($('score') && !playing) drawScore(); }, 250); });
+let RSZ = null; addEventListener('resize', () => { clearTimeout(RSZ); RSZ = setTimeout(() => { if (!$('score')) return; drawScore();   // dic 2026: también tocando (al girar el móvil), como en la app de banda
+  if (matchMedia('(orientation:landscape) and (max-height:560px)').matches) requestAnimationFrame(() => requestAnimationFrame(() => { const b = $('score'); if (b) b.scrollIntoView({block: 'start'}); })); }, 250); });
 // pasa de línea sola: si no caben todos los pentagramas (móvil en horizontal), muestra el que está sonando y el siguiente
 function follow(k) {
   if (k === CURSYS) return; CURSYS = k; if (!PAGE) return;
@@ -1119,6 +1120,7 @@ if (HN) {
   const css = document.createElement('style');
   css.textContent = '.hnrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px}.hnrow .hnl{font:700 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-right:4px}' +
     '.hnrow button{font:600 13px var(--body);padding:6px 11px;border-radius:999px;border:1px solid #3a352e;background:transparent;color:inherit;cursor:pointer}.hnrow button[aria-pressed="true"]{background:var(--accent,#c9a25a);color:#121110;border-color:transparent}' +
-    '.hnup{font:500 12.5px var(--body);color:var(--muted);display:flex;gap:6px;align-items:center;margin-left:6px}';
+    '.hnup{font:500 12.5px var(--body);color:var(--muted);display:flex;gap:6px;align-items:center;margin-left:6px}' +
+    '.seekrow{min-width:0;flex-wrap:wrap}.sbars{min-width:0;max-width:100%;flex:1 1 100%;flex-wrap:wrap;row-gap:3px}.sbars .sc{flex:0 0 calc((100% - 45px) / 16);min-width:0}';   // Hanon: 30 compases → la barra de compases en varias filas, sin ensanchar la página
   document.head.appendChild(css);
 }
