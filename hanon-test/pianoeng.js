@@ -497,13 +497,15 @@ function layout(P, o) {
     const notes = (X.hands[S.hand] || []).filter(q => !S.filt || S.filt(q));
     S.bars = figures(notes, nb, n, M);
     if (S.filt) S.bars = S.bars.map(bar => bar.filter(f => f.k !== 'r'));
-    if (P.norestlast && S.bars[nb - 1]) S.bars[nb - 1] = S.bars[nb - 1].filter(f => f.k !== 'r');   // Hanon: blanca final sin silencio
+    if (P.norestlast && S.bars[nb - 1]) S.bars[nb - 1] = S.bars[nb - 1].filter(f => f.k !== 'r');
+    for (const bi of ((P.hiderest || {})[S.hand] || [])) if (S.bars[bi]) S.bars[bi] = S.bars[bi].filter(f => f.k !== 'r');   // Hanon 39: sin silencio, como en Schirmer   // Hanon: blanca final sin silencio
     let lo = 0, hi = 8;
     for (const bar of S.bars) {
       const state = {};
       for (const f of bar) {
         if (f.k !== 'n') continue;
         f.pos = f.ps.map(p => posOf(p, S.clef));
+        if ((P.ott || []).some(o => o.h === S.hand && f.s >= o.s0 && f.s < o.s1)) { f.pos = f.pos.map(p => p - 7); f.ott = 1; }   // Hanon: 8va, como en Schirmer
         f.accs = f.ps.map((p, i) => { const k = p.l + p.o; const cur = k in state ? state[k] : (keyAcc[p.l] || 0);
           state[k] = p.a; return (f.cont || cur === p.a) ? null : p.a; });
         lo = Math.min(lo, Math.min(...f.pos) - 1); hi = Math.max(hi, Math.max(...f.pos) + 1);
@@ -516,10 +518,11 @@ function layout(P, o) {
     for (const bar of S.bars) {
       let grp = [];
       const flush = () => { if (grp.length) { const all = grp.flatMap(f => f.pos); const up = (S.force && S.shared && S.shared(grp[0].s)) ? S.force === 'up' : S.force ? (() => { const bi = Math.floor(grp[0].s / n), ps = S.bars[bi].filter(f => f.k === 'n').flatMap(f => f.pos); const av = ps.reduce((u, v) => u + v, 0) / ps.length; return S.hand === 'rh' ? av < 3.5 : av < 2.5; })() : (Math.max(...all) - 4) < (4 - Math.min(...all)) || (Math.max(...all) - 4) === (4 - Math.min(...all)) && S.clef === 'treble' && false ? true : (Math.max(...all) - 4) <= (4 - Math.min(...all));
-        grp.forEach(f => { f.up = up; f.grp = grp.length > 1 ? grp : null; }); } grp = []; };
+        let so_ = ((P.stems || {})[S.hand] || {})[Math.floor(grp[0].s / n)]; if (so_ && so_.length > 1) so_ = so_[grp[0].s % n]; const up2 = (so_ === 'u' || so_ === 'd') ? so_ === 'u' : up;   // plicas por compás, como en Schirmer
+        grp.forEach(f => { f.up = up2; f.grp = grp.length > 1 ? grp : null; }); } grp = []; };
       let beat = -1;
       for (const f of bar) {
-        const b = P.xstaff ? 0 : BIX(M, f.s % n);   // Hanon: una barra por compás, como en Schirmer
+        const b = P.beamn ? Math.floor((f.s % n) / P.beamn) : P.xstaff ? 0 : BIX(M, f.s % n);   // Hanon: una barra por compás, como en Schirmer (beamn: grupos fijos, ej. 37)
         const beamable = f.k === 'n' && BMf(f.d);
         if (f.k === 'r' && BMf(f.d) && b === beat) continue;      // silencio corto dentro del pulso: la barra pasa por encima
         if (!beamable || b !== beat) flush();
@@ -542,7 +545,9 @@ function layout(P, o) {
     for (const bar of S.bars) for (const f of bar) {
       if (f.k !== 'n' || !f.fg) continue; const nd = String(f.fg).length;
       // Hanon (Schirmer): con las dos manos en el mismo pentagrama, la digitación por fuera (derecha arriba, izquierda abajo); con cada mano sola, junto a la cabeza de la nota
-      const solo = P.xstaff && !(S.shared && S.shared(f.s)); const top = P.xstaff ? (solo ? f.up === false : S.hand === 'rh') : S.hand === 'rh'; f.fgTop = top;
+      let solo = P.xstaff && !P.fgout && !(S.shared && S.shared(f.s)); let top = P.xstaff ? (solo ? f.up === false : S.hand === 'rh') : S.hand === 'rh';
+      let fo_ = ((P.fgs || {})[S.hand] || {})[Math.floor(f.s / n)]; if (fo_ && fo_.length > 1) fo_ = fo_[f.s % n]; if (fo_ === 't' || fo_ === 'b') { top = fo_ === 't'; solo = P.xstaff && top === (f.up === false); }   // lado de la digitación por compás, como en Schirmer
+      f.fgTop = top;   // fgout (Hanon 32): derecha siempre arriba, izquierda siempre abajo
       if (solo) { f.fgExt = top ? Math.max(...f.pos) + 2.6 : Math.min(...f.pos) - 2.6; const fz = o.big ? 1.35 : 1; if (top) S.hi = Math.max(S.hi, f.fgExt + nd * 2.9 * fz + 1); else S.lo = Math.min(S.lo, f.fgExt - nd * 2.9 * fz - 1); continue; }
       const sy = f.sy !== undefined ? f.sy : (top ? -99 : 99);
       const artK = f.art === 'a' ? 7.6 : f.art === 's' || f.art === 't' ? 4.2 : 5.9, multi = f.pos.length > 1;   // por fuera de articulaciones y ligaduras del mismo lado
@@ -551,10 +556,12 @@ function layout(P, o) {
       const fz = o.big ? 1.35 : 1; if (top) S.hi = Math.max(S.hi, f.fgExt + nd * 2.9 * fz + 1); else S.lo = Math.min(S.lo, f.fgExt - nd * 2.9 * fz - 1);
     }
   }
+  const ottTop = f => Math.max(Math.max(...f.pos) + 3, f.up && f.sy != null ? f.sy + 1 : -99, f.fg && f.fgTop ? f.fgExt + 3.2 : -99);   // 8va de la derecha: por encima de notas, plicas y digitación
+  for (const S of staffs) if (S.hand === 'rh') for (const bar of S.bars) for (const f of bar) if (f.k === 'n' && f.ott) S.hi = Math.max(S.hi, ottTop(f) + 4);
   // dic 2026 (Hanon): compás de una mano repartido entre los dos pentagramas → una sola barra en medio, como en Schirmer
   const XG = [];
   if (P.xstaff) for (const h of ['rh', 'lh']) { const ss = staffs.filter(S => S.hand === h);
-    for (let bi = b0; bi < b1; bi++) { const fs = ss.flatMap(S => (S.bars[bi] || []).filter(f => f.k === 'n').map(f => [S, f]));
+    for (let bi = b0; bi < b1; bi++) for (let gi = 0; gi < (P.beamn ? n / P.beamn : 1); gi++) { const fs = ss.flatMap(S => (S.bars[bi] || []).filter(f => f.k === 'n' && (!P.beamn || Math.floor((f.s % n) / P.beamn) === gi)).map(f => [S, f]));
       if (new Set(fs.map(z => z[0])).size < 2) continue; const xg = {fs, h};
       for (const [S, f] of fs) { f.xg = xg; f.up = h === 'rh'; } XG.push(xg);   // como en Schirmer: derecha con la barra por encima, izquierda por debajo
       const R_ = h === 'rh' ? staffs[0] : staffs[1], own = fs.filter(z => z[0].phys === (h === 'rh' ? 'T' : 'B')).flatMap(z => z[1].pos);
@@ -568,6 +575,10 @@ function layout(P, o) {
     const room = (bk, w) => { const c0 = (bk - b0) * n; if (bk <= b0 || bk >= b1) return; for (let c = c0 - 1; c >= 0; c--) if (occ[c]) { Re[c] += w; break; } };   // Hanon: sitio para la repetición y la doble barra
     for (const m of P.marks || []) if (m[3] === 'left' || m[3] === 'dynL') { const c = m[0] - b0 * n; if (c >= 0 && c < N) Le[c] += m[3] === 'dynL' ? sp * 3.4 : sp * 1.0 * m[2].length + sp * 0.5; }
     if (P.repend != null) room(P.repend, sp * 2.4); for (const k of P.dbl || []) room(k, sp * 0.9);
+    if (P.fgleft) for (const S of staffs) for (const bar of S.bars.slice(b0, b1)) for (const f of bar) if (f.k === 'n' && f.fg && f.ps.length > 1 && String(f.fg).length === f.ps.length) { const c = f.s - b0 * n; Le[c] = Math.max(Le[c], sp * 2.4); }
+    for (const hd of P.held || []) { const c = hd.b * n - b0 * n; if (c >= 0 && c < N) Le[c] += sp * 5.2; }   // Hanon 37: acorde mantenido sin tocar
+    for (const k of P.finb || []) room(k, sp * 1.2);
+    for (const k of P.reps || []) { room(k, sp * 2.4); const c0 = (k - b0) * n; if (k > b0 && k < b1) for (let c = c0; c < N; c++) if (occ[c]) { Le[c] += sp * 2.6; break; } }   // Hanon 32: :||: tras el compás 1
     const chs = P.hidech ? [] : X.cs.filter(c => inSys(Math.max(0, c.s))).map(c => [Math.max(0, c.s) - b0 * n, chordW(c.sym, o.big ? sp * 3.1 : sp * 2.3) - sp * 0.2]);
     const Sp = spaceCols({N, n, sp, U: usable, pad, barGap, L: Le, R: Re, occ, chords: chs});
     for (let i = 0; i < nb * n; i++) { const b = Math.floor(i / n) - b0; slotX.push(x + pad + (i - b0 * n) * slotw + b * barGap); }
@@ -602,11 +613,13 @@ function layout(P, o) {
     if (start) { L(xx, yb, xx, yt, 1.8); L(xx + sp * 0.55, yb, xx + sp * 0.55, yt, 0.6); for (const S of staffs) { DOT(xx + sp * 1.05, Y(S, 3), sp * 0.2); DOT(xx + sp * 1.05, Y(S, 5), sp * 0.2); } }
     else { L(xx - 0.9, yb, xx - 0.9, yt, 1.8); L(xx - sp * 0.65, yb, xx - sp * 0.65, yt, 0.6); for (const S of staffs) { DOT(xx - sp * 1.15, Y(S, 3), sp * 0.2); DOT(xx - sp * 1.15, Y(S, 5), sp * 0.2); } } };
   if (first && !P.norep) rep(xRep, true);
-  if (last && !P.norep) rep(W, false); else if (last) { if (P.xstaff) { L(W - sp * 0.7, Y(B, 0), W - sp * 0.7, Y(T, 8), 0.6); L(W - 0.9, Y(B, 0), W - 0.9, Y(T, 8), 1.8); } else for (const S of staffs) { L(W - sp * 0.7, Y(S, 0), W - sp * 0.7, Y(S, 8), 0.6); L(W - 0.9, Y(S, 0), W - 0.9, Y(S, 8), 1.8); } } else if (P.xstaff) L(W - 0.4, Y(B, 0), W - 0.4, Y(T, 8), 0.8); else for (const S of staffs) L(W - 0.4, Y(S, 0), W - 0.4, Y(S, 8), 0.8);
+  if (last && (!P.norep || P.repfinal)) rep(W, false); else if (last) { if (P.xstaff) { L(W - sp * 0.7, Y(B, 0), W - sp * 0.7, Y(T, 8), 0.6); L(W - 0.9, Y(B, 0), W - 0.9, Y(T, 8), 1.8); } else for (const S of staffs) { L(W - sp * 0.7, Y(S, 0), W - sp * 0.7, Y(S, 8), 0.6); L(W - 0.9, Y(S, 0), W - 0.9, Y(S, 8), 1.8); } } else if (P.xstaff) L(W - 0.4, Y(B, 0), W - 0.4, Y(T, 8), 0.8); else for (const S of staffs) L(W - 0.4, Y(S, 0), W - 0.4, Y(S, 8), 0.8);
   const SS_ = P.xstaff ? [{y0: B.y0, x: 1}] : staffs;   // Hanon: barras de compás que atraviesan los dos pentagramas, como en Schirmer
   const bl_ = (x_, w_) => P.xstaff ? L(x_, Y(B, 0), x_, Y(T, 8), w_) : staffs.forEach(S => L(x_, Y(S, 0), x_, Y(S, 8), w_));
   for (const bx of Object.values(barX)) bl_(bx, 0.8);
   if (P.repend != null && barX[P.repend] != null) rep(barX[P.repend], false);
+  for (const k of P.reps || []) if (barX[k] != null) { rep(barX[k], false); rep(barX[k] + sp * 0.35, true); }
+  for (const k of P.finb || []) { const xk = barX[k] != null ? barX[k] : (k === b1 ? W : null); if (xk != null) { L(xk - sp * 0.7, Y(B, 0), xk - sp * 0.7, Y(T, 8), 0.6); L(xk - 0.9, Y(B, 0), xk - 0.9, Y(T, 8), 1.8); } }   // Hanon 38: doble barra final a mitad del ejercicio
   for (const k of P.dbl || []) if (barX[k] != null) L(barX[k] - sp * 0.45, Y(B, 0), barX[k] - sp * 0.45, Y(T, 8), 0.8);   // doble barra al dar la vuelta   // dic 2026 (Hanon): repetición antes del compás final
   // notas
   for (const S of staffs) {
@@ -649,10 +662,12 @@ function layout(P, o) {
         if (!f.grp && !f.xg && (kind === 'e' || kind === 's')) G(sx - 0.3, yEnd, kind === 'e' ? (f.up ? 0xE240 : 0xE241) : (f.up ? 0xE242 : 0xE243));
       }
       // digitación: números encima (mano derecha) o debajo (mano izquierda), apilados de agudo a grave
-      if (f.fg) {      // '135' = de grave a agudo: arriba se apila con el agudo encima; abajo, con el agudo junto al pentagrama
+      const fgL_ = P.fgleft && f.fg && f.pos.length > 1 && String(f.fg).length === f.pos.length;   // Hanon 39: digitación de los acordes a la izquierda, junto a cada nota
+      if (fgL_) { const ps_ = f.pos.slice().sort((a, b) => a - b); String(f.fg).split('').forEach((d, k) => items.push(['t', xc - sp * 1.25, Y(S, ps_[k]) - sp * 0.55, d, sp * 1.5, 1])); }
+      else if (f.fg) {      // '135' = de grave a agudo: arriba se apila con el agudo encima; abajo, con el agudo junto al pentagrama
         const top = f.fgTop != null ? f.fgTop : S.hand === 'rh', ds = String(f.fg).split('');
         const order = top ? ds : ds.slice().reverse();
-        const fz = o.big ? 1.35 : 1; if (f.xg) { const t2 = f.xg.h === 'rh'; order.forEach((d, k) => items.push(['t', xc + hw * 0.5, xgY(f.xg) + (t2 ? sp * 1.3 + k * sp * 1.45 * fz : -sp * 2.2 - k * sp * 1.45 * fz), d, sp * 1.55 * fz, 1])); } else order.forEach((d, k) => items.push(['t', xc + hw * 0.5, Y(S, f.fgExt) + (top ? 1 : -1) * k * sp * 1.45 * fz - (top ? 0 : sp * 0.9 * fz), d, sp * 1.55 * fz, 1]));
+        const fz = o.big ? 1.35 : 1; if (f.xg && !(P.fgs && f.fgTop != null && f.fgTop !== (f.xg.h === 'rh'))) { const t2 = f.xg.h === 'rh'; order.forEach((d, k) => items.push(['t', xc + hw * 0.5, xgY(f.xg) + (t2 ? sp * 1.3 + k * sp * 1.45 * fz : -sp * 2.2 - k * sp * 1.45 * fz), d, sp * 1.55 * fz, 1])); } else order.forEach((d, k) => items.push(['t', xc + hw * 0.5, Y(S, f.fgExt) + (top ? 1 : -1) * k * sp * 1.45 * fz - (top ? 0 : sp * 0.9 * fz), d, sp * 1.55 * fz, 1]));
       }
       // articulaciones (por fuera, al lado contrario de la plica)
       if (f.art) {
@@ -709,7 +724,7 @@ function layout(P, o) {
     const yb = xgY(xg), th = sp * 0.5, xa = Math.min(...xs) - 0.375, xb = Math.max(...xs) + 0.375;
     const bx_ = (x1, x2, k) => { const y1 = yb + (xg.h === 'rh' ? -1 : 1) * k * sp * 0.75; PO([[x1, y1 - th / 2], [x2, y1 - th / 2], [x2, y1 + th / 2], [x1, y1 + th / 2]]); };
     bx_(xa, xb, 0); const fz_ = xg.fs.map(z => z[1]).filter(f => f.sx != null).sort((a, b) => a.s - b.s);
-    for (const half of [0, 1]) { const hs = fz_.filter(f => Math.floor((f.s % n) / M.beat) === half); if (hs.length > 1) bx_(hs[0].sx - 0.375, hs[hs.length - 1].sx + 0.375, 1); } }
+    for (const half of [...new Set(fz_.map(f => Math.floor((f.s % n) / M.beat)))]) { const hs = fz_.filter(f => Math.floor((f.s % n) / M.beat) === half); if (hs.length > 1) bx_(hs[0].sx - 0.375, hs[hs.length - 1].sx + 0.375, 1); } }
   const noteAt = (s0, h) => { for (const S of staffs) if (S.hand === h) for (const bar of S.bars) for (const f of bar) if (f.k === 'n' && f.s === s0) return [S, f]; return null; };
   const yTop = Y(T, Math.max(10, T.hi)) + sp * 0.6;
   for (const [ms, mh, mt, mode] of MK) { const xm = slotX[ms] - sp * 0.6, na = noteAt(ms, mh);
@@ -718,10 +733,28 @@ function layout(P, o) {
     else if (mode === 'under' && na) { const ps_ = noteAt(ms + 1, mh) ? [na, noteAt(ms + 1, mh), noteAt(ms + 2, mh)].filter(Boolean).map(z => Y(z[0], Math.min(...z[1].pos))) : [Y(na[0], na[1].pos[0])]; items.push(['ti', slotX[ms] - sp * 0.3, Y(na[0], na[1].pos[0]) - sp * 1.45, mt, sp * 1.8, 'rot']); }   // en diagonal bajo las notas, como en Schirmer
     else if (mode === 'over' && na) items.push(['tc', slotX[ms] + sp * 0.6, Y(na[0], Math.max(...na[1].pos)) + sp * (na[1].fg ? 4.6 : 2.6) + (na[1].up ? sp * 3.5 : 0), mt, sp * 1.8]);
     else if (mode === 'start') items.push(['ti', x0 + sp * 3.2, yTop, mt, sp * 1.8, 'r']);
+    else if (mode === 'mid') items.push(['ti', slotX[ms] - mt.length * sp * 0.42, Y(T, 0) - sp * 1.9, mt, sp * 1.7, 'r']);   // Hanon 35: texto entre los pentagramas
+    else if (mode === 'box') { const ls = mt.split('\n'), w_ = Math.max(...ls.map(z => z.length)) * sp * 0.8 + sp * 1.2; const xc = slotX[ms]; items.push(['r', xc - w_ / 2, Y(T, 0.5), w_, Y(T, 7.5) - Y(T, 0.5)]); ls.forEach((z, i) => items.push(['ti', xc - z.length * sp * 0.4, Y(T, 4.6 - i * 3.4), z, sp * 1.6, 'r'])); }   // Hanon 32: «Repeat this measure 4 times.» dentro del pentagrama
     else if (mode === 'mm') items.push(['mm', x0 + sp * 3.2, yTop, mt, sp * 1.8]);
+    else if (mode === 'mmlo') items.push(['mm', x0 + sp * 3.2, yTop - sp * 2.4, mt, sp * 1.7]);   // Hanon 41: M.M. debajo del nombre de la tonalidad
+    else if (mode === 'startlo') items.push(['ti', x0 + sp * 3.2, yTop - sp * 2.3, mt, sp * 1.7, 'r']);
+    else if (mode === 'mmhi') items.push(['mm', x0 + sp * 3.2, yTop + sp * 2.6, mt, sp * 1.7]);   // Hanon 39: M.M. encima del nombre de la tonalidad
     else if (mode === 'right') items.push(['tR', W - sp * 0.2, yTop, mt, sp * 1.9]);
     else if (mode === 'down') items.push(['ti', xm, yTop - sp * 0.3, mt, sp * 1.8, 'rotd']);
     else if (mh === 'rh') items.push(['ti', xm, yTop, mt, sp * 2.0]); else items.push(['ti', xm, Y(B, Math.min(-2, B.lo)) - sp * 1.6, mt, sp * 2.0]); }
+  for (const hd of P.held || []) { if (!inSys(hd.b * n)) continue; const S = staffs.find(z => z.hand === hd.h && z.bars[hd.b] && z.bars[hd.b].some(f => f.k === 'n')) || staffs.find(z => z.hand === hd.h); if (!S) continue;
+    const f0 = (S.bars[hd.b] || []).find(f => f.k === 'n' && f.sx != null); if (!f0) continue; const xh = f0.sx - sp * 3.0;
+    const ps = hd.ps.map(t => posOf({l: t[0], o: +t.slice(1)}, S.clef)).sort((a, b) => b - a);
+    for (const p of ps) { G(xh, Y(S, p), 0xE0A2, 4 * sp); for (let q = 10; q <= p; q += 2) L(xh - sp * 0.5, Y(S, q), xh + sp * 2.1, Y(S, q), 0.6); for (let q = -2; q >= p; q -= 2) L(xh - sp * 0.5, Y(S, q), xh + sp * 2.1, Y(S, q), 0.6); }
+    String(hd.fg || '').split('').forEach((d, k) => items.push(['t', xh - sp * 1.0, Y(S, ps[k]) - sp * 0.55, d, sp * 1.45, 1]));
+    if (hd.mark) items.push(['t', xh + sp * 0.8, Y(S, Math.max(ps[0] + 2.5, 9)), hd.mark, sp * 1.7, 1]); }
+  for (const o of P.ott || []) { const fs = []; for (const S of staffs) if (S.hand === o.h) for (const bar of S.bars.slice(b0, b1)) for (const f of bar) if (f.k === 'n' && f.ott && f.s >= o.s0 && f.s < o.s1 && f.sx != null) fs.push([S, f]);
+    if (!fs.length) continue; fs.sort((a, b) => a[1].s - b[1].s);
+    const dash = (xa, ya, xb, yb) => { const Ld = Math.hypot(xb - xa, yb - ya), k = Math.max(1, Math.round(Ld / (sp * 0.9))); for (let i = 0; i < k; i++) { const t0 = i / k, t1 = (i + 0.45) / k; L(xa + (xb - xa) * t0, ya + (yb - ya) * t0, xa + (xb - xa) * t1, ya + (yb - ya) * t1, 0.55); } };
+    if (o.h === 'rh') { const yl = Math.max(...fs.map(([S, f]) => Y(S, ottTop(f)))) + sp * 0.9;
+      const xa = fs[0][1].sx - sp * 1.6, xb = Math.max(...fs.map(z => z[1].sx)) + sp * 1.4; G(xa - sp * 0.2, yl - sp * 0.7, 0xE510, sp * 3.4); dash(xa + sp * 1.4, yl, xb, yl); L(xb, yl, xb, yl - sp * 1.2, 0.55); }
+    else { const pts = fs.map(([S, f]) => [f.sx, Y(S, Math.max(...f.pos)) + sp * 1.5]); const xa = pts[0][0] - sp * 1.8; G(xa - sp * 0.2, pts[0][1] - sp * 0.4, 0xE510, sp * 3.4);
+      let px = xa + sp * 1.4, py = pts[0][1]; for (const [x, y] of pts) { dash(px, py, x, y); px = x; py = y; } const xb = px + sp * 1.4; dash(px, py, xb, py); L(xb, py, xb, py - sp * 1.0, 0.55); } }
   // cifrado
   const yC = Y(T, Math.max(10, T.hi + 1)) + sp * 0.9;
   if (!P.hidech) for (const c of X.cs) if (inSys(Math.max(0, c.s))) items.push(['ch', slotX[Math.max(0, c.s)] - sp * 0.2, yC, c.sym].concat(o.big ? [sp * 3.1] : []));

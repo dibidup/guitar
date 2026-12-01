@@ -1091,19 +1091,32 @@ const HST = {
   latin: {nm: 'Latin', dr: {hh: 'x.x.x.x.', sn: 'c..c..c.', bd: 'K..KK..K'}, bass: '1--5-5--'},
   disco: {nm: 'Disco', dr: {hh: 'x.o.x.o.', sn: '....S...', bd: 'K...K...'}, bass: '1-8-1-8-'},
 };
+// 3/4 y 6/8 (ej. 31 y 32): los mismos estilos con 12 semicorcheas por compás
+const HST12 = {
+  '3/4': {click: {dr: {hh: 'x...x...x...'}, bass: ''}, pop: {dr: {hh: 'x.x.x.x.x.x.', sn: '....S...S...', bd: 'K...........'}, bass: '1---5---5---'},
+    rock: {dr: {hh: 'x.x.x.x.x.x.', sn: '....S...S...', bd: 'K.K.........'}, bass: '1-1-1-1-1-1-'}, funk: {dr: {hh: 'xxxxxxxxxxxx', sn: '....S..g..S.', bd: 'K..K..K.....'}, bass: '1..1..8.....'},
+    latin: {dr: {hh: 'x.x.x.x.x.x.', sn: 'c..c..c.c...', bd: 'K..KK..K....'}, bass: '1--5-5--5---'}, disco: {dr: {hh: 'x.o.x.o.x.o.', sn: '....S...S...', bd: 'K...K...K...'}, bass: '1-8-1-8-1-8-'}},
+  '6/8': {click: {dr: {hh: 'x.....x.....'}, bass: ''}, pop: {dr: {hh: 'x.x.x.x.x.x.', sn: '......S.....', bd: 'K.....K.....'}, bass: '1-----5-----'},
+    rock: {dr: {hh: 'x.x.x.x.x.x.', sn: '......S.....', bd: 'K..K..K.....'}, bass: '1-1-1-1-1-1-'}, funk: {dr: {hh: 'xxxxxxxxxxxx', sn: '......S....g', bd: 'K..K.....K..'}, bass: '1..1..8..1..'},
+    latin: {dr: {hh: 'x.x.x.x.x.x.', sn: 'c..c..c..c..', bd: 'K....KK.....'}, bass: '1--5--1--5--'}, disco: {dr: {hh: 'x.o.x.o.x.o.', sn: '......S.....', bd: 'K.....K.....'}, bass: '1-8-1-8-1-8-'}}};
+const HNN = m => ({'2/4': 8, '4/4': 16, '3/4': 12, '6/8': 12})[m] || 8;
+function hnSt(meter) { const n = HNN(meter); if (n === 12) return HST12[meter][HSTY];
+  const st = HST[HSTY], k = n / 8, rep = v => v.repeat(k); const dr = {}; for (const [x, v] of Object.entries(st.dr)) dr[x] = rep(v); return {dr, bass: st.bass ? rep(st.bass) : ''}; }
 let HSTY = 'pop', HUP = false;
 try { HSTY = localStorage.getItem('hn-style') || 'pop'; HUP = localStorage.getItem('hn-up') === '1'; } catch (e) {}
 if (!HST[HSTY]) HSTY = 'pop';
 function hnApply() {
-  if (!HN || typeof ALL === 'undefined' || !ALL) return; const st = HST[HSTY];
-  if (typeof CH !== 'undefined' && CH) { CH.drums = CH.drums || {}; CH.drums['hx_' + HSTY] = st.dr; }
-  for (const p of ALL) { if (p._b0 == null) p._b0 = p.bass || ''; const nb = p._b0.split('|').length;
-    p.bass = st.bass ? Array(nb - 1).fill(st.bass).concat(['1-------']).join('|') : ''; p.dr = 'hx_' + HSTY; p.drum = null; }
+  if (!HN || typeof ALL === 'undefined' || !ALL) return;
+  for (const p of ALL) { const m = p.meter || '2/4', st = hnSt(m), n = HNN(m), key = 'hx_' + HSTY + '_' + n + (n === 12 ? m.replace('/', '') : '');
+    if (typeof CH !== 'undefined' && CH) { CH.drums = CH.drums || {}; CH.drums[key] = st.dr; }
+    if (p._b0 == null) p._b0 = p.bass || ''; const nb = p._b0.split('|').length;
+    p.bass = st.bass ? Array(nb - 1).fill(st.bass).concat(['1' + '-'.repeat(n - 1)]).join('|') : ''; p.dr = key; p.drum = null; }
   NOTES = null;
 }
 function hnWrap() {
   if (!HN || !HUP) return; const t = $('tempo'); if (!t) return; const v = +t.value;
-  if (v < 108) { t.value = Math.min(108, v + 4); t.dispatchEvent(new Event('input')); toast('Tempo ' + t.value); }
+  const P_ = typeof cur === 'function' ? cur() : null, mx = P_ && P_.hanon === 32 ? 72 : 108;
+  if (v < mx) { t.value = Math.min(mx, v + 4); t.dispatchEvent(new Event('input')); toast('Tempo ' + t.value); }
 }
 if (HN) {
   const _rp = renderPlayer;
@@ -1111,7 +1124,7 @@ if (HN) {
     hnApply(); _rp.apply(this, arguments);
     const row = document.createElement('div'); row.className = 'hnrow';
     row.innerHTML = '<span class="hnl">Play along</span>' + Object.entries(HST).map(([k, v]) => `<button data-hs="${k}" aria-pressed="${k === HSTY}">${v.nm}</button>`).join('') +
-      `<label class="hnup"><input type="checkbox" id="hnup"${HUP ? ' checked' : ''}> +4 bpm each time, up to 108</label>`;
+      `<label class="hnup"><input type="checkbox" id="hnup"${HUP ? ' checked' : ''}> +4 bpm each time, up to the top tempo</label>`;
     $('player').insertBefore(row, $('player').firstChild);
     row.querySelectorAll('button[data-hs]').forEach(b => b.onclick = () => { HSTY = b.dataset.hs; try { localStorage.setItem('hn-style', HSTY); } catch (e) {}
       row.querySelectorAll('button[data-hs]').forEach(x => x.setAttribute('aria-pressed', x.dataset.hs === HSTY)); hnApply(); });
