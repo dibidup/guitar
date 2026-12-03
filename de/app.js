@@ -66,8 +66,8 @@ function openLib(n, lv) {
 // ---------------- más libros de la serie (solo en la biblioteca; sin avisos emergentes)
 const MORE_BOOKS = [
   {id: 'drums', t: 'Schlagzeug-Grooves für jeden Stil', d: '1.184 Grooves und 152 Fills in über 35 Stilen.', img: '61xa6mcngHL', asin: 'B0HP8SHVFF'},
-  {id: 'piano', t: 'Piano-Grooves für jeden Stil', d: '510 Patterns für beide Hände in 16 Stilen.', img: null, asin: null},
-  {id: 'guitar', t: 'Gitarren-Grooves für jeden Stil', d: '534 Gitarrenparts in Noten und TAB, 16 Stile.', img: null, asin: null},
+  {id: 'piano', t: 'Piano-Grooves für jeden Stil', d: '510 Patterns für beide Hände in 16 Stilen.', img: null, asin: 'B0HRQRRPXP', only: ['de']},
+  {id: 'guitar', t: 'Gitarren-Grooves für jeden Stil', d: '534 Gitarrenparts in Noten und TAB, 16 Stile.', img: null, asin: 'B0HTQ1HPDL', only: ['de']},
   {id: 'bass', t: 'Bass-Grooves für jeden Stil', d: '517 Basslinien in Noten und TAB, mit Slap.', img: null, asin: null},
   {id: 'uke', t: 'Ukulele Schritt für Schritt', d: '253 Patterns: Akkorde, Schlagmuster, Fingerpicking und Melodien.', img: null, asin: null},
   {id: 'read', t: 'Learn to Read Music in a Month', d: 'Noten lesen von Grund auf in 30 Tagen (englische Ausgabe).', img: '71qFEW194pL', asin: 'B0HP8NTHB8', asinIntl: 'B0HMX7DY9M'},
