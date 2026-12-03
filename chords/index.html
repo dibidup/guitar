@@ -617,6 +617,51 @@ addEventListener('hashchange', async () => { const h = location.hash.slice(1); i
 })();
 </script>
 <script>
+var MODE='chords';
+function gcEvt(n){try{if(window.goatcounter&&window.goatcounter.count)window.goatcounter.count({path:n,title:n,event:true})}catch(e){}}
+function amazonStore(){let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+const M={'Europe/London':'amazon.co.uk','Europe/Dublin':'amazon.ie','Europe/Berlin':'amazon.de','Europe/Vienna':'amazon.de','Europe/Zurich':'amazon.de','Europe/Paris':'amazon.fr','Europe/Brussels':'amazon.com.be','Europe/Rome':'amazon.it','Europe/Madrid':'amazon.es','Atlantic/Canary':'amazon.es','Europe/Amsterdam':'amazon.nl','Asia/Tokyo':'amazon.co.jp','Europe/Warsaw':'amazon.pl','Europe/Stockholm':'amazon.se'};
+let d=M[tz];if(!d&&/^Australia\//.test(tz))d='amazon.com.au';if(!d&&/^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax|Regina|St_Johns|Montreal)/.test(tz))d='amazon.ca';d=d||'amazon.com';return {dom:d}}
+// ---------------- anuncio de libro nuevo (03/12/2026): una tarjeta, una sola vez por dispositivo, al abrir la app
+(function () {
+  const NEWS = [{id: 'improv', t: 'Guitar Improvisation for Every Style', d: 'Learn to solo in blues, rock, jazz, funk and more. 494 licks and solos in notation and TAB, with every one playable in the app.', img: '619cg3kfMnL', asin: 'B0HST43XDJ', not: ['improv']}];
+  const me = (typeof BOOK_ID !== 'undefined') ? BOOK_ID : MODE;
+  let s = {}; try { s = JSON.parse(localStorage.getItem('dm-news') || '{}'); } catch (e) {}
+  s.opens = (s.opens || 0) + 1; s.seen = s.seen || {};
+  const save = () => { try { localStorage.setItem('dm-news', JSON.stringify(s)); } catch (e) {} };
+  const force = /[?&]news=1/.test(location.search);
+  const n = NEWS.find(x => !(x.not || []).includes(me) && (force || !s.seen[x.id]));
+  // primera vez que se abre la app en este dispositivo: no se enseña (se deja para la próxima)
+  if (!n || (!force && s.opens < 2) || (!force && /^#[A-Z]+\d\./.test(location.hash))) { save(); return; }
+  s.seen[n.id] = Date.now(); save();
+  window.__newsShown = true;   // ese día no sale la tarjeta de reseña
+  const ev = t => { try { if (typeof gcEvt === 'function') gcEvt(MODE + ': news ' + n.id + ' ' + t); } catch (e) {} };
+  const show = () => {
+    const st = amazonStore(), url = 'https://www.' + st.dom + '/dp/' + n.asin;
+    const c = document.createElement('style'); c.textContent =
+      '.nwo{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:18px;animation:nwf .25s ease-out}@keyframes nwf{from{opacity:0}to{opacity:1}}' +
+      '.nwc{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 18px 14px;color:var(--fg);box-shadow:0 12px 40px rgba(0,0,0,.5)}' +
+      '.nwh{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.nwtag{background:var(--accent);color:var(--accent-fg);font:700 13px var(--display);letter-spacing:.08em;padding:4px 10px;border-radius:6px}' +
+      '.nwx{background:none;border:0;color:var(--muted);font-size:26px;line-height:1;min-width:44px;min-height:44px;cursor:pointer}.nwb{display:flex;gap:14px;align-items:flex-start}' +
+      '.nwb img{width:96px;border-radius:4px;border:1px solid var(--line);flex:none}.nwb b{display:block;font:700 20px/1.15 var(--display);margin-bottom:6px}.nwb p{margin:0;color:var(--muted);font-size:14px;line-height:1.45}' +
+      '.nwa .btn{display:inline-flex;align-items:center;background:var(--accent);color:var(--accent-fg);border:1px solid var(--accent);border-radius:22px;font:700 18px var(--display);padding:0 14px}.nwa button{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:22px;font:700 18px var(--display)}' + '.nwa{display:flex;gap:10px;margin-top:16px}.nwa a{flex:1;justify-content:center;text-decoration:none;min-height:46px}.nwa button{min-height:46px;min-width:86px}.nwf{color:var(--muted);font-size:12px;text-align:center;margin:12px 0 0}';
+    document.head.appendChild(c);
+    const o = document.createElement('div'); o.className = 'nwo'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'New book');
+    o.innerHTML = `<div class="nwc"><div class="nwh"><span class="nwtag">NEW BOOK</span><button class="nwx" aria-label="Close">×</button></div>
+      <div class="nwb"><img src="https://m.media-amazon.com/images/I/${n.img}._SL320_.jpg" alt="" onerror="this.remove()"><div><b>${n.t}</b><p>${n.d}</p></div></div>
+      <div class="nwa"><a class="btn" href="${url}" target="_blank" rel="noopener">View on Amazon</a><button class="nwcl">Close</button></div>
+      <p class="nwf">From Dibidup Music, the makers of this app</p></div>`;
+    const close = how => { ev(how); o.remove(); };
+    o.querySelector('.nwx').onclick = () => close('close');
+    o.querySelector('.nwcl').onclick = () => close('close');
+    o.addEventListener('click', e => { if (e.target === o) close('close'); });
+    o.querySelector('a').onclick = () => { ev('click ' + st.dom); setTimeout(() => o.remove(), 300); };
+    document.body.appendChild(o); ev('shown');
+  };
+  if (document.readyState === 'complete') setTimeout(show, 1200); else addEventListener('load', () => setTimeout(show, 1200));
+})();
+</script>
+<script>
 // 01/12/2026: tarjeta de reseña en Amazon, como en las demás apps Dibidup (aparece al 3.er día de uso o a los 5 días; «Not now» vuelve a las 2 semanas, máx. 3)
 (function(){
   const ASIN = 'B0HT6NJH1L', KEY = 'dm-rate-chords';
@@ -642,7 +687,7 @@ addEventListener('hashchange', async () => { const h = location.hash.slice(1); i
   const r = st(), now = Date.now(), today = new Date().toISOString().slice(0, 10);
   if (!r.first) r.first = now; r.days = r.days || []; if (!r.days.includes(today)) r.days.push(today); if (r.days.length > 10) r.days = r.days.slice(-10); save(r);
   const force = /[?&]rate=1/.test(location.search);
-  const due = force || (!r.done && (r.days.length >= 3 || (now - r.first) / 864e5 >= 5) && (r.n || 0) < 3 && (!r.snooze || now > r.snooze));
+  const due = force || (!window.__newsShown && !r.done && (r.days.length >= 3 || (now - r.first) / 864e5 >= 5) && (r.n || 0) < 3 && (!r.snooze || now > r.snooze));
   const box = document.getElementById('rateslot');
   const close = () => { box.innerHTML = ''; };
   if (due) {
