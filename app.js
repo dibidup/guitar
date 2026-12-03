@@ -106,6 +106,44 @@ function wireMoreBooks() {
   document.querySelectorAll('[data-mb]').forEach(a => a.addEventListener('click', () => { try { if (typeof gcEvt === 'function') gcEvt(MODE + ': more books click ' + a.dataset.mb + ' ' + a.href.replace(/^https:\/\/www\./, '')); } catch (e) {} }));
   const d = document.querySelector('details.more'); if (d) d.addEventListener('toggle', () => { try { if (d.open && typeof gcEvt === 'function') gcEvt(MODE + ': more books open'); } catch (e) {} });
 }
+// ---------------- anuncio de libro nuevo (03/12/2026): una tarjeta, una sola vez por dispositivo, al abrir la app
+(function () {
+  const NEWS = [{id: 'improv', t: 'Guitar Improvisation for Every Style', d: 'Learn to solo in blues, rock, jazz, funk and more. 494 licks and solos in notation and TAB, with every one playable in the app.', img: '619cg3kfMnL', asin: 'B0HST43XDJ', not: ['improv']}];
+  const me = (typeof BOOK_ID !== 'undefined') ? BOOK_ID : MODE;
+  let s = {}; try { s = JSON.parse(localStorage.getItem('dm-news') || '{}'); } catch (e) {}
+  s.opens = (s.opens || 0) + 1; s.seen = s.seen || {};
+  const save = () => { try { localStorage.setItem('dm-news', JSON.stringify(s)); } catch (e) {} };
+  const force = /[?&]news=1/.test(location.search);
+  const n = NEWS.find(x => !(x.not || []).includes(me) && (force || !s.seen[x.id]));
+  // primera vez que se abre la app en este dispositivo: no se enseña (se deja para la próxima)
+  if (!n || (!force && s.opens < 2) || (!force && /^#[A-Z]+\d\./.test(location.hash))) { save(); return; }
+  s.seen[n.id] = Date.now(); save();
+  window.__newsShown = true;   // ese día no sale la tarjeta de reseña
+  const ev = t => { try { if (typeof gcEvt === 'function') gcEvt(MODE + ': news ' + n.id + ' ' + t); } catch (e) {} };
+  const show = () => {
+    const st = amazonStore(), url = 'https://www.' + st.dom + '/dp/' + n.asin;
+    const c = document.createElement('style'); c.textContent =
+      '.nwo{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:18px;animation:nwf .25s ease-out}@keyframes nwf{from{opacity:0}to{opacity:1}}' +
+      '.nwc{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 18px 14px;color:var(--fg);box-shadow:0 12px 40px rgba(0,0,0,.5)}' +
+      '.nwh{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.nwtag{background:var(--accent);color:var(--accent-fg);font:700 13px var(--display);letter-spacing:.08em;padding:4px 10px;border-radius:6px}' +
+      '.nwx{background:none;border:0;color:var(--muted);font-size:26px;line-height:1;min-width:44px;min-height:44px;cursor:pointer}.nwb{display:flex;gap:14px;align-items:flex-start}' +
+      '.nwb img{width:96px;border-radius:4px;border:1px solid var(--line);flex:none}.nwb b{display:block;font:700 20px/1.15 var(--display);margin-bottom:6px}.nwb p{margin:0;color:var(--muted);font-size:14px;line-height:1.45}' +
+      '.nwa{display:flex;gap:10px;margin-top:16px}.nwa a{flex:1;justify-content:center;text-decoration:none;min-height:46px}.nwa button{min-height:46px;min-width:86px}.nwf{color:var(--muted);font-size:12px;text-align:center;margin:12px 0 0}';
+    document.head.appendChild(c);
+    const o = document.createElement('div'); o.className = 'nwo'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'New book');
+    o.innerHTML = `<div class="nwc"><div class="nwh"><span class="nwtag">NEW BOOK</span><button class="nwx" aria-label="Close">×</button></div>
+      <div class="nwb"><img src="https://m.media-amazon.com/images/I/${n.img}._SL320_.jpg" alt="" onerror="this.remove()"><div><b>${n.t}</b><p>${n.d}</p></div></div>
+      <div class="nwa"><a class="btn" href="${url}" target="_blank" rel="noopener">View on Amazon</a><button class="nwcl">Close</button></div>
+      <p class="nwf">From Dibidup Music, the makers of this app</p></div>`;
+    const close = how => { ev(how); o.remove(); };
+    o.querySelector('.nwx').onclick = () => close('close');
+    o.querySelector('.nwcl').onclick = () => close('close');
+    o.addEventListener('click', e => { if (e.target === o) close('close'); });
+    o.querySelector('a').onclick = () => { ev('click ' + st.dom); setTimeout(() => o.remove(), 300); };
+    document.body.appendChild(o); ev('shown');
+  };
+  if (document.readyState === 'complete') setTimeout(show, 1200); else addEventListener('load', () => setTimeout(show, 1200));
+})();
 // ---------------- reseña en Amazon: fila fija en la biblioteca y tarjeta visible (una vez; «Not now» vuelve a las 2 semanas, máx. 3)
 const STAR = '<svg class="rstar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg><i class="rsp a"></i><i class="rsp b"></i>';
 function rateSt() { let r = {}; try { r = JSON.parse(localStorage.getItem('dm-rate') || '{}'); } catch (e) {} if (!r.first) { r.first = Date.now(); rateSave(r); } return r; }
@@ -119,7 +157,7 @@ function rateCss() { if (document.getElementById('rtcss')) return; const c = doc
     '.rcard{border:1px solid var(--accent);border-radius:14px;padding:14px;background:var(--panel);display:grid;gap:12px;margin-bottom:6px}.rcard .rt{display:flex;gap:12px;align-items:flex-start}.rcard b{font:700 19px var(--display)}.rcard p{margin:3px 0 0;color:var(--muted);font-size:14px}' +
     '.rcard .rb{display:flex;gap:8px;flex-wrap:wrap}.rcard .rb a{flex:1;justify-content:center;text-decoration:none;min-height:44px}.rcard .rb button{min-height:44px}.rrow{display:flex;gap:12px;align-items:center;margin-top:12px;border-top:1px solid var(--line);padding-top:12px;text-decoration:none;color:inherit}.rrow .rs{width:34px;height:34px}.rrow .rstar{width:28px;height:28px}.rrow span{display:grid;gap:2px}.rrow small{color:var(--muted)}';
   document.head.appendChild(c); }
-function rateCard() { const url = rateUrl(); if (!url) return ''; const r = rateSt(), force = /[?&]rate=1/.test(location.search); if (r.final && !force) return '';
+function rateCard() { const url = rateUrl(); if (!url) return ''; const r = rateSt(), force = /[?&]rate=1/.test(location.search); if (r.final && !force) return ''; if (window.__newsShown && !force) return '';
   const chs = Object.values(LIB).filter(c => !c.demo && !c.lib).length, now = Date.now();
   if (r.done && !r.doneAt) { r.doneAt = now; rateSave(r); }
   // 1.ª vez: al tener el primer capítulo. «Not now»: otra vez a los 3 capítulos o a los 2 días (máx. 3). Tras «Rate»/«I already did»: una última vez al mes.
