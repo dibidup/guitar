@@ -1150,7 +1150,7 @@ if (HN) {
   document.head.appendChild(css);
 }
 
-window.ACT_CFG = {"book": "hanon", "store": "pg-codes", "thumbs": "act/", "boxes": {"21": [86.1, 7.9, 6.4, 4.9], "26": [86.1, 7.9, 6.4, 4.9], "44": [86.6, 7.9, 6.5, 4.9], "56": [86.6, 7.9, 6.5, 4.9], "64": [86.6, 7.9, 6.5, 4.9]}, "open": [], "ask": [{"sid": "part1", "ch": 3, "page": 21, "title": "Exercises 11–15"}, {"sid": "part1", "ch": 4, "page": 26, "title": "Exercises 16–20"}, {"sid": "part2", "ch": 6, "page": 44, "title": "Exercises 26–31"}, {"sid": "part2", "ch": 7, "page": 56, "title": "Turning the thumb under"}, {"sid": "part2", "ch": 8, "page": 64, "title": "The scales in all keys"}]};
+window.ACT_CFG = {"book": "hanon", "store": "pg-codes", "thumbs": "act/", "boxes": {"21": [86.1, 7.9, 6.4, 4.9], "26": [86.1, 7.9, 6.4, 4.9], "44": [86.6, 7.9, 6.5, 4.9], "56": [86.6, 7.9, 6.5, 4.9], "64": [86.6, 7.9, 6.5, 4.9]}, "open": [], "ask": [{"sid": "part2", "ch": 6, "page": 44, "title": "Exercises 26–31"}, {"sid": "part2", "ch": 7, "page": 56, "title": "Turning the thumb under"}, {"sid": "part2", "ch": 8, "page": 64, "title": "The scales in all keys"}], "legacyOpen": [], "re": "(?:HN1)\\.(\\w+)\\.([\\w-]{16,})(?:\\.L(\\d))?"};
 Object.assign(window.ACT_CFG,{unit:'Group',re:'(?:HN1)\\.(\\w+)\\.([\\w-]{16,})(?:\\.L(\\d))?',tip:'The code is at the top right of the page, next to "Scan with the app".',where:'the code at the top right of the page'});
 
 // ---------------- activación del libro (una sola vez por dispositivo) ----------------
@@ -1169,7 +1169,7 @@ Object.assign(window.ACT_CFG,{unit:'Group',re:'(?:HN1)\\.(\\w+)\\.([\\w-]{16,})(
   const free = sid => A.open.includes(sid);
   if (!st) { let had = false;                                // ¿ya usaba la app con el libro? (códigos guardados que no son de la muestra)
     try { const v = JSON.parse(localStorage.getItem(A.store) || '{}');
-      had = Array.isArray(v) ? v.some(t => { const s = sidOf(t); return !!s && !free(s); }) : Object.keys(v || {}).length > 0; } catch (e) {}
+      had = Array.isArray(v) ? v.some(t => { const s = sidOf(t); return !!s && !(A.legacyOpen || []).includes(s); }) : Object.keys(v || {}).some(k => !(A.legacyOpen || []).includes(k)); } catch (e) {}
     st = {done: had}; LS.set(KEY, st); }
   let SRC = 'link';                                          // 'scan' solo cuando el código entra por el escáner de la app
   window.ACT_SCANNED = t => { SRC = 'scan'; return handleCode(t, true); };
