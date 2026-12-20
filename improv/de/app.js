@@ -66,12 +66,12 @@ function openLib(n, lv) {
 // ---------------- más libros de la serie (solo en la biblioteca; sin avisos emergentes)
 const MORE_BOOKS = [
   {id: 'drums', t: 'Schlagzeug-Grooves für jeden Stil', d: '1.184 Grooves und 152 Fills in über 35 Stilen.', img: '61xa6mcngHL', asin: 'B0HP8SHVFF'},
-  {id: 'piano', t: 'Piano-Grooves für jeden Stil', d: '510 Patterns für beide Hände in 16 Stilen.', img: null, asin: null},
-  {id: 'guitar', t: 'Gitarren-Grooves für jeden Stil', d: '534 Gitarrenparts in Noten und TAB, 16 Stile.', img: null, asin: null},
-  {id: 'improv', t: 'Gitarren-Improvisation für jeden Stil', d: '494 licks and solos in notation and TAB, 14 styles.', img: '619cg3kfMnL', asin: 'B0HST43XDJ'},
-  {id: 'chords', t: 'Guitar Chords for Every Key', d: '1,096 chord diagrams, 14 lessons and the chords of every key.', img: '61A-Kdus6PL', asin: 'B0HT6NJH1L'},
-  {id: 'bass', t: 'Bass-Grooves für jeden Stil', d: '512 bass lines in notation and TAB, with slap.', img: '71Oj17lKJXL', asin: 'B0HQWDLC6S'},
-  {id: 'uke', t: 'Ukulele Schritt für Schritt', d: '253 patterns, from first chords to advanced, in notation and TAB.', img: '71BIm4dZZ7L', asin: 'B0HQYWPPSP'},
+  {id: 'piano', t: 'Piano-Grooves für jeden Stil', d: '510 Patterns für beide Hände in 16 Stilen.', img: null, asin: 'B0HRQRRPXP', only: ['de']},
+  {id: 'guitar', t: 'Gitarren-Grooves für jeden Stil', d: '534 Gitarrenparts in Noten und TAB, 16 Stile.', img: null, asin: 'B0HTQ1HPDL', only: ['de']},
+  {id: 'improv', t: 'Gitarren-Improvisation für jeden Stil', d: '494 Licks und Soli in Noten und TAB, 14 Stile.', img: null, asin: 'B0HX1FD22S'},
+  {id: 'chords', t: 'Guitar Chords for Every Key', d: '1.096 Akkorddiagramme, 14 Lektionen und die Akkorde jeder Tonart (englische Ausgabe).', img: '61A-Kdus6PL', asin: 'B0HT6NJH1L'},
+  {id: 'bass', t: 'Bass Grooves for Every Style', d: '512 Basslinien in Noten und TAB, mit Slap (englische Ausgabe).', img: '71Oj17lKJXL', asin: 'B0HQWDLC6S'},
+  {id: 'uke', t: 'Ukulele Step by Step', d: '253 Patterns vom ersten Akkord bis zum Fortgeschrittenen, in Noten und TAB (englische Ausgabe).', img: '71BIm4dZZ7L', asin: 'B0HQYWPPSP'},
   {id: 'read', t: 'Learn to Read Music in a Month', d: 'Noten lesen von Grund auf in 30 Tagen (englische Ausgabe).', img: '71qFEW194pL', asin: 'B0HP8NTHB8', asinIntl: 'B0HMX7DY9M'},
 ];
 function amazonStore() {
