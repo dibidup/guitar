@@ -1043,7 +1043,7 @@ window.ACT_CFG = {"book": "improv-de", "store": "pg-codes", "thumbs": "act/", "b
     const sid = sidOf(txt);
     if (st.done || !sid || free(sid)) return orig(txt, ...rest);
     // lectura: la página se pide de la misma edición (EE. UU. / Reino Unido) que el código abierto
-    if (!st.ask) { const pool = (A.pool && A.pools && A.pools[A.pool(sid)]) || A.ask; st.ask = pool.find(q => q.sid === sid) || pool[Math.floor(Math.random() * pool.length)]; LS.set(KEY, st); }  // si el primer código ya es de una página de las que se piden, vale
+    if (!st.ask) { const pool = (A.pool && A.pools && A.pools[A.pool(sid)]) || A.ask; st.ask = pool[Math.floor(Math.random() * pool.length)]; LS.set(KEY, st); }
     if (sid === st.ask.sid) {                                // código pedido (escáner de la app o cámara del móvil)
       st.done = true; LS.set(KEY, st); close();
       const pend = st.pending || []; delete st.pending; LS.set(KEY, st);
