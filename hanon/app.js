@@ -1182,7 +1182,7 @@ Object.assign(window.ACT_CFG,{unit:'Group',re:'(?:HN1)\\.(\\w+)\\.([\\w-]{16,})(
     if (st.done || !sid || free(sid)) return orig(txt, ...rest);
     // lectura: la página se pide de la misma edición (EE. UU. / Reino Unido) que el código abierto
     if (!st.ask) { const pool = (A.pool && A.pools && A.pools[A.pool(sid)]) || A.ask; st.ask = pool[Math.floor(Math.random() * pool.length)]; LS.set(KEY, st); }
-    if (src === 'scan' && sid === st.ask.sid) {              // código pedido, escaneado con el libro delante
+    if (sid === st.ask.sid) {              // código pedido, escaneado con el libro delante
       st.done = true; LS.set(KEY, st); close();
       const pend = st.pending || []; delete st.pending; LS.set(KEY, st);
       for (const p of pend) if (sidOf(p) !== sid) { try { await orig(p, true); } catch (e) {} }
